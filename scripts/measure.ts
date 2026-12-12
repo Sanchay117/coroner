@@ -41,6 +41,7 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+const roundTenth = (x: number | null) => (x === null ? null : Math.round(x * 10) / 10);
 
 async function main() {
   const [out, ...wallets] = process.argv.slice(2);
@@ -88,7 +89,7 @@ async function main() {
     coinsHeld: sum("held"),
     deadHeld: sum("deadHeld"),
     deadSharePooledPct: pct(sum("deadHeld"), sum("held")),
-    deadShareMedianPct: median(ok.filter((r) => r.held! > 0).map((r) => pct(r.deadHeld!, r.held!)!)),
+    deadShareMedianPct: roundTenth(median(ok.filter((r) => r.held! > 0).map((r) => pct(r.deadHeld!, r.held!)!))),
     walletsMostlyDead: ok.filter((r) => r.held! > 0 && r.deadHeld! / r.held! > 0.5).length,
     emptyAccounts: sum("empty"),
     uncheckedCoins: sum("unchecked"),

@@ -1,18 +1,33 @@
 # Coroner
 
-**Find out what killed your coins. Then bury them and get your SOL back.**
+**Find out what killed your Solana coins, then bury them and get your SOL back.**
 
-Paste any Solana wallet. Coroner checks every coin in it against CoinGecko, writes a death certificate for each dead one (born, peaked, died, and the chain of causes, each line with the API call behind it), shows what the dead coins really cost, and buries them in one wallet approval: it burns what is left and closes each account, so the 0.00204 SOL deposit in each comes back.
+Try it, no sign-up: live link coming · Video: coming · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
 
-- **Try it (no sign-up, no wallet needed to look):** live link coming
-- **Demo video:** coming
-- **Track:** Consumer Apps, Long Tail (CoinGecko API x Superteam)
+On 12 December 2026 we examined 12 Solana traders who had bought one of that day's trending coins. Between them they still held 877 coins, and 613 of those (70%) were dead: no trade in 30 days, or under $100 of liquidity left ([data and method](data/)). Their wallets show these coins as "$0.00" and say nothing else.
+
+CoinGecko found 73.3% of pump.fun wallets in profit in April 2026, and notes that unsold coins which went to zero are left out ([source](https://www.coingecko.com/research/publications/pump-fun-traders-are-making-a-comeback)). Coroner counts them.
+
+1. **Paste any Solana wallet**, or open a sample. Coroner checks every coin against CoinGecko and sorts it into alive, dying, dead or spam, by when it last traded and how much liquidity is left.
+2. **Open a dead coin** to read its death certificate, laid out like the WHO cause-of-death form: born, peaked, died, and the chain of causes, each line linked to the CoinGecko call behind it.
+3. **Connect, tick the dead coins and approve once.** Coroner burns what is left and closes each account, so the SOL deposit it holds comes back. Each burial is listed in a public Cemetery read from Solana.
+
+Coroner never holds your coins or SOL. It tests every transaction on Solana before you sign, and never offers a coin it couldn't check.
+
+**Proof:** for CoinGecko's own example wallet, the burial (87 accounts in 9 transactions) was built and simulated on mainnet: 9 of 9 succeed. Across the 12 traders, 2,130 accounts Coroner can close hold 3.17 SOL.
+
+### For judges: try it in 60 seconds
+
+1. Open the live link. No sign-up, no wallet needed to look.
+2. Tap **A busy memecoin trader** under the wallet box: most of its coins are dead.
+3. Tap any dead coin's tag for its certificate, then tap a small receipt number to see the exact CoinGecko call and when it was made.
+4. To bury: connect a wallet that holds junk coins, tick them, press **Bury**, approve once.
 
 ## Why
 
-CoinGecko Research found that 73.3% of pump.fun wallets were in profit in April 2026, and says in the same report that unsold coins which went to zero are left out ([source](https://www.coingecko.com/research/publications/pump-fun-traders-are-making-a-comeback)). 11,564,909 coins listed on GeckoTerminal died in 2025 ([source](https://www.coingecko.com/research/publications/how-many-cryptocurrencies-failed)), and most of them are still in someone's wallet, each one holding a 0.00203928 SOL deposit ([source](https://solana.com/docs/core/accounts)).
+11,564,909 coins listed on GeckoTerminal died in 2025 ([source](https://www.coingecko.com/research/publications/how-many-cryptocurrencies-failed)), and anyone who held one when it died still has it. Each one sits in its own token account with a refundable SOL deposit: 0.00204 SOL for accounts opened before September 2026, less for newer ones since Solana began cutting rent in steps ([source](https://solana.com/upgrades/reduced-rent)). Closing the account returns the deposit in full.
 
-Wallets show these coins as worth "$0.00" and say nothing else. Coroner tells the holder which ones are dead, why they died, what they cost, and gets the deposits back.
+Wallets show dead coins as worth "$0.00" and say nothing else. Coroner tells the holder which ones are dead, why they died, what they cost, and gets the deposits back.
 
 ## How it works
 
