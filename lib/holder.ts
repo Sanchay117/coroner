@@ -25,6 +25,7 @@ export async function holderLine(wallet: string, cert: Certificate): Promise<Hol
     symbol: cert.symbol,
     paidUsd: paid,
     avgBuyUsd: trades?.avgBuyUsd ?? null,
-    sellableUsd: sellable(cert.deceased ? "dead" : "alive", value, cert.liquidityUsd),
+    sellableUsd: sellable(cert.deceased ? "dead" : cert.dying ? "dying" : "alive", value, cert.liquidityUsd),
+    paidReceipt: paid !== null ? (pnl?.receipts[0] ?? null) : null,
   };
 }

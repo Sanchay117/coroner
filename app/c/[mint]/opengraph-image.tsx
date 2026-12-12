@@ -19,18 +19,22 @@ export default async function Image({ params }: { params: Promise<{ mint: string
 
   const t: CardText = cert
     ? {
-        label: `Certificate of death · No. ${certificateNumber(cert.mint)}`,
+        label: `${cert.deceased ? "Certificate of death" : "No death to certify"} · No. ${certificateNumber(cert.mint)}`,
         title: clip(cert.name, 26),
         causeLabel: cert.deceased ? "Underlying cause" : "Finding",
         cause: clip(cert.cause.title, 34),
         facts: [
           cert.born.at ? `Born ${fmtDate(cert.born.at)}${cert.born.where ? `, ${cert.born.where}` : ""}` : null,
-          cert.deceased && cert.died.at ? `Died ${fmtDate(cert.died.at)}` : "Still trading",
+          cert.deceased && cert.died.at
+            ? `Died ${fmtDate(cert.died.at)}`
+            : cert.dying && cert.lastTrade.at
+              ? `Last trade ${fmtDate(cert.lastTrade.at)}`
+              : "Still trading",
           cert.livedDays !== null && cert.deceased ? `Lived ${cert.livedDays} days` : null,
         ]
           .filter(Boolean)
           .join(" · "),
-        stamp: cert.deceased ? "Deceased" : "Alive",
+        stamp: cert.deceased ? "Deceased" : cert.dying ? "Dying" : "Alive",
         alive: !cert.deceased,
         footer: "Coroner · Data by CoinGecko API",
       }

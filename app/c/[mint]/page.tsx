@@ -17,7 +17,11 @@ export async function generateMetadata({ params }: PageProps<"/c/[mint]">): Prom
   if (!isAddress(mint)) return { title: "Death certificate" };
   try {
     const c = await cachedCertificate(mint);
-    const title = c.deceased ? `Death certificate: ${c.name} (${c.symbol})` : `${c.name} (${c.symbol}) is still alive`;
+    const title = c.deceased
+      ? `Death certificate: ${c.name} (${c.symbol})`
+      : c.dying
+        ? `${c.name} (${c.symbol}) is dying, not dead`
+        : `${c.name} (${c.symbol}) is still alive`;
     const description = c.deceased
       ? `Underlying cause: ${c.cause.title}. Born ${fmtDate(c.born.at)}${c.born.where ? ` on ${c.born.where}` : ""}, last trade ${fmtDate(c.died.at)}. Written by Coroner from CoinGecko data.`
       : c.cause.detail;
@@ -88,7 +92,9 @@ async function Certificate({ params, searchParams }: Pick<PageProps<"/c/[mint]">
   const holder = w ? await holderLine(w, cert).catch(() => null) : null;
   const shareText = cert.deceased
     ? `${cert.name} is dead. Underlying cause: ${cert.cause.title}. Death certificate written by Coroner from CoinGecko data:`
-    : `${cert.name} is still alive, according to Coroner:`;
+    : cert.dying
+      ? `${cert.name} is dying, not dead yet, according to Coroner:`
+      : `${cert.name} is still alive, according to Coroner:`;
 
   return (
     <>
