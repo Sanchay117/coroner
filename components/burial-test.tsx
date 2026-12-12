@@ -19,7 +19,7 @@ function explainTest(e: unknown): string {
   return msg;
 }
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 
 export function BurialTestBox({ wallet, items }: { wallet: string; items: () => BuryItem[] }) {
   const [test, setTest] = useState<TestState>({ stage: "idle" });
@@ -52,7 +52,7 @@ export function BurialTestBox({ wallet, items }: { wallet: string; items: () => 
 }
 
 function TestResult({ r }: { r: BurialTest }) {
-  const lead = r.txs === 1 ? "The transaction would succeed" : r.refused.length === 0 ? `All ${r.txs} transactions would succeed` : `${r.txs} transactions would succeed`;
+  const lead = r.txs === 1 ? "The transaction would succeed" : r.refused.length === 0 ? `All ${r.txs.toLocaleString("en-US")} transactions would succeed` : `${r.txs.toLocaleString("en-US")} transactions would succeed`;
   return (
     <div className="rounded-[3px] bg-paper px-3 py-2.5 text-[13.5px] leading-snug" role="status">
       <p>

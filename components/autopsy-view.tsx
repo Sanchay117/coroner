@@ -35,10 +35,13 @@ function quickCause(h: Holding): string {
   return "Stopped trading";
 }
 
+/** A count as people write it: 1,155, not 1155. */
+const int = (x: number) => x.toLocaleString("en-US");
+
 /** "59 coins and 162 empty accounts": coins and empty accounts are counted apart, never added up as coins. */
 function countLabel(coins: number, empty: number): string {
-  const c = `${coins} ${coins === 1 ? "coin" : "coins"}`;
-  const e = `${empty} empty ${empty === 1 ? "account" : "accounts"}`;
+  const c = `${int(coins)} ${coins === 1 ? "coin" : "coins"}`;
+  const e = `${int(empty)} empty ${empty === 1 ? "account" : "accounts"}`;
   return coins > 0 && empty > 0 ? `${c} and ${e}` : coins > 0 ? c : empty > 0 ? e : "Nothing";
 }
 
@@ -145,7 +148,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
           <span>{new Date(a.examinedAt).toUTCString().replace(" GMT", " UTC")}</span>
         </p>
         <h1 className="mt-3 max-w-[22ch] font-display text-[38px] leading-[1.05] sm:text-[54px]">
-          {holdsNothing ? "This wallet holds no coins." : deadCount === 0 ? "No dead coins in this wallet." : `${deadCount} of ${coins} coins in this wallet are dead.`}
+          {holdsNothing ? "This wallet holds no coins." : deadCount === 0 ? "No dead coins in this wallet." : `${int(deadCount)} of ${int(coins)} coins in this wallet are dead.`}
         </h1>
         {holdsNothing && (
           <p className="mt-3 max-w-[60ch] text-[16.5px] leading-relaxed text-ink-soft">
@@ -157,11 +160,11 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
           </p>
         )}
         <p className="mt-3 max-w-[60ch] text-[16.5px] leading-relaxed text-ink-soft">
-          {dying.length > 0 && `${dying.length} more ${dying.length === 1 ? "is" : "are"} dying. `}
-          {alive.length > 0 && `${alive.length} ${alive.length === 1 ? "is" : "are"} alive. `}
-          {empty.length > 0 && `${empty.length} empty account${empty.length === 1 ? " still holds" : "s still hold"} a deposit. `}
-          {copycats.length > 0 && `${copycats.length} of the dead ${copycats.length === 1 ? "is a copycat" : "are copycats"}. `}
-          {noBuy.length > 0 && `${noBuy.length} of the dead ${noBuy.length === 1 ? "has" : "have"} no buy on record.`}
+          {dying.length > 0 && `${int(dying.length)} more ${dying.length === 1 ? "is" : "are"} dying. `}
+          {alive.length > 0 && `${int(alive.length)} ${alive.length === 1 ? "is" : "are"} alive. `}
+          {empty.length > 0 && `${int(empty.length)} empty account${empty.length === 1 ? " still holds" : "s still hold"} a deposit. `}
+          {copycats.length > 0 && `${int(copycats.length)} of the dead ${copycats.length === 1 ? "is a copycat" : "are copycats"}. `}
+          {noBuy.length > 0 && `${int(noBuy.length)} of the dead ${noBuy.length === 1 ? "has" : "have"} no buy on record.`}
         </p>
       </section>
 
@@ -200,7 +203,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
                     {isOwner ? (
                       <button type="button" className="btn btn-stamp w-full" disabled={picked.length === 0 || state.stage !== "idle"} onClick={() => setDialog(true)}>
                         {pickedCount.coins > 0 && pickedCount.empty > 0
-                          ? `Bury ${pickedCount.coins}, close ${pickedCount.empty}`
+                          ? `Bury ${int(pickedCount.coins)}, close ${int(pickedCount.empty)}`
                           : pickedCount.empty > 0
                             ? `Close ${countLabel(0, pickedCount.empty)}`
                             : `Bury ${countLabel(pickedCount.coins, 0)}`}
@@ -473,7 +476,7 @@ function Group({
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-ink pb-2">
         <div>
           <h2 className="font-display text-[28px] leading-none">
-            {title} <span className="font-mono text-[18px] text-ink-faint">{count}</span>
+            {title} <span className="font-mono text-[18px] text-ink-faint">{int(count)}</span>
           </h2>
           <p className="mt-1.5 text-[13.5px] text-ink-soft">{hint}</p>
         </div>
@@ -556,7 +559,14 @@ function TagGrid({
                 )}
                 {pickable && (
                   <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em]">
-                    <input id={pickId} type="checkbox" className="h-4 w-4 accent-[var(--color-stamp)]" checked={picked} onChange={() => toggle(h.account)} />
+                    <input
+                      id={pickId}
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--color-stamp)]"
+                      aria-label={isEmpty ? `Close empty account: ${name}` : `Bury ${name}`}
+                      checked={picked}
+                      onChange={() => toggle(h.account)}
+                    />
                     {isEmpty ? "Close" : "Bury"}
                   </label>
                 )}
@@ -578,7 +588,7 @@ function TagGrid({
       </ul>
       {holdings.length > shown.length && (
         <button type="button" className="btn btn-line mt-4" onClick={() => setAll(true)}>
-          Show all {holdings.length}
+          Show all {int(holdings.length)}
         </button>
       )}
     </>
