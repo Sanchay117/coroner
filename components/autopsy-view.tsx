@@ -305,7 +305,12 @@ function Ledger({ a }: { a: Autopsy }) {
           </table>
           <p className="mt-3 text-[13.5px] leading-relaxed text-ink-soft">
             Realized profit alone says {fmtUsd(s.realizedUsd, { signed: true })}.{" "}
-            {unsold > 0.005 ? <>Counting the coins never sold changes that by {fmtUsd(-unsold, { signed: true })}, and {fmtUsd(s.costDeadUsd)} of it went into coins that are now dead.</> : null}
+            {unsold > 0.005 ? (
+              <>
+                Counting the coins never sold changes that by {fmtUsd(-unsold, { signed: true })}
+                {(s.costDeadUsd ?? 0) > 0.005 ? <>, and {fmtUsd(s.costDeadUsd)} of it went into coins that are now dead</> : null}.
+              </>
+            ) : null}
           </p>
           <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
             From CoinGecko&apos;s record of every coin this wallet traded. SOL, stablecoins and staked SOL are left out: money moved in from an exchange has no buy price on record, so spending it would count as profit.

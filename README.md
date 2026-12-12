@@ -42,7 +42,7 @@ The product cannot exist without it: only CoinGecko's onchain data keeps dead po
 | Endpoint | What Coroner does with it |
 |---|---|
 | `GET /onchain/networks/solana/tokens/multi/{mints}?include=top_pools&include_inactive_source=true` | Last trade time, liquidity, price and launchpad status (graduated or not) for up to 50 coins per call. This is the dead or alive verdict. |
-| `GET /onchain/wallets/{wallet}/pnl?networks=solana` | Average buy price and realized profit per coin: what the wallet paid for the coins it still holds, and the "real result" next to realized PnL. |
+| `GET /onchain/wallets/{wallet}/pnl?networks=solana&per_page=300` | Average buy price and realized profit per coin: what the wallet paid for the coins it still holds, and the "real result" next to realized PnL. The first page gives `total_tokens`; a history of up to 3,000 coins is then read in full, the remaining pages in parallel. |
 | `GET /onchain/wallets/{wallet}/balances?networks=solana` | Current value of each holding. |
 | `GET /onchain/networks/solana/tokens/{mint}/pools?include_inactive_source=true` | Date and place of birth: the coin's first pool and its DEX. |
 | `GET /onchain/networks/solana/tokens/{mint}/ohlcv/day?include_inactive_source=true` | Daily candles over the coin's whole life: peak price, the worst one-day fall ("dumped"), the busiest day, and the pulse trace. |
@@ -75,6 +75,11 @@ Without a key (local development), Coroner falls back to CoinGecko's public onch
 
 "Could sell for" caps a coin's value at half its pool liquidity, and dead coins count as zero. A coin whose market lookup fails is left out of the examination and never offered for burial: unchecked is not the same as dead.
 
+**The real result** is realized profit on coins already sold, plus what the coins still held could sell for, minus what was paid for them. Two rules keep it fair:
+
+- **Only from a whole trade history.** CoinGecko lists a wallet's coins most profitable first, so part of a history would leave out the losers. Coroner reads histories of up to 3,000 coins in full. Past that (wallets that trade that much are usually bots), it shows what died and why, but adds nothing up, and never calls a coin "never bought" just because its record wasn't reached.
+- **SOL, stablecoins and staked SOL are left out.** Money moved in from an exchange has no buy price on record, so spending it would count as profit. One wallet's total including them was +$17,307, while its coin trades lost $18,401 (measured 12 Dec 2026). The list is in `lib/base-mints.ts`.
+
 ## Run it yourself
 
 Needs Node 20+ and pnpm.
@@ -92,6 +97,8 @@ Scripts:
 pnpm tsx scripts/autopsy.ts <wallet>             # the examination, in the terminal
 pnpm tsx scripts/certificate.ts <mint>           # one death certificate
 pnpm tsx scripts/simulate-burial.ts <wallet>     # build and simulate a wallet's burial on mainnet
+pnpm tsx scripts/find-samples.ts <out.txt>       # recent buyers of trending coins whose history can be read
+pnpm tsx scripts/measure.ts <out.json> @<out.txt>  # examine them all and add up the results
 ```
 
 Stack: Next.js 16 (App Router, Cache Components), React 19, Tailwind 4, `@solana/web3.js`, `@solana/spl-token`, Solana wallet adapter. Fonts: Gloock, Public Sans, Courier Prime.
