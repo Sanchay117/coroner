@@ -1,6 +1,6 @@
 // The loss record: one row per coin, plain CSV that opens in any spreadsheet or tax tool.
 
-import { cleanName } from "./classify";
+import { shownName, shownSymbol } from "./classify";
 import type { Autopsy } from "./types";
 
 const HEADERS = [
@@ -31,8 +31,8 @@ export function lossRecordCsv(a: Autopsy): string {
   const rows = a.holdings
     .filter((h) => h.status !== "nft")
     .map((h) => [
-      cleanName(h.market?.name) || "Unknown",
-      cleanName(h.market?.symbol) || "",
+      shownName(h.market?.name) || "Unknown",
+      shownSymbol(h.market?.symbol) || "",
       h.mint,
       h.status,
       h.reason,

@@ -3,7 +3,7 @@
 // each with how long before death it began; Part II lists other conditions that contributed.
 // Every line carries the CoinGecko call it came from.
 
-import { cleanName, fmtDate, fmtPrice, fmtUsd, RULES } from "./classify";
+import { cleanName, fmtDate, fmtPrice, fmtUsd, isHiddenName, RULES, shownName, shownSymbol } from "./classify";
 import { cgMode } from "./cg";
 import {
   getDailyCandles,
@@ -143,8 +143,8 @@ interface Finding {
 /** Pure: turns fetched data into a certificate. Separate from fetching so it can be tested. */
 export function writeCertificate(x: Inputs): Certificate {
   const m = x.market;
-  const name = cleanName(m?.name) || "Unknown token";
-  const symbol = cleanName(m?.symbol) || x.mint.slice(0, 4);
+  const name = shownName(m?.name) || "Unknown token";
+  const symbol = shownSymbol(m?.symbol) || x.mint.slice(0, 4);
   const impostorOf = m && (m.name !== cleanName(m.name) || m.symbol !== cleanName(m.symbol)) ? symbol : null;
   const nowIso = new Date(x.now).toISOString();
 
@@ -243,7 +243,8 @@ export function writeCertificate(x: Inputs): Certificate {
     mint: x.mint,
     name,
     symbol,
-    image: m?.image ?? null,
+    // A coin whose name is hidden (a slur or hate symbol) usually has a logo to match.
+    image: m && (isHiddenName(m.name) || isHiddenName(m.symbol)) ? null : (m?.image ?? null),
     impostorOf,
     issuedAt: nowIso,
     mode: cgMode(),

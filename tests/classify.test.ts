@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHolding, classify, cleanName, fmtPrice, isImpostor, sellable, summarize } from "../lib/classify";
+import { buildHolding, classify, cleanName, fmtPrice, isImpostor, sellable, shownName, shownSymbol, summarize } from "../lib/classify";
 import type { TokenAccount, TokenMarket, TokenTrades } from "../lib/types";
 
 const NOW = Date.parse("2026-12-12T00:00:00Z");
@@ -81,6 +81,23 @@ describe("classify", () => {
     expect(cleanName(`URMOM${HANGUL_FILLER}`)).toBe("URMOM");
     expect(isImpostor(market({ name: `zero${String.fromCodePoint(0x200b)}width` }))).toBe(true);
     expect(classify(acct(), fake, bought, true, NOW).status).toBe("spam");
+  });
+});
+
+describe("shown names", () => {
+  // Real names from wallets examined on 12 Dec 2026. Slurs are split in the source on purpose.
+  it("hides slurs and hate symbols, so the symbol falls back to the mint address", () => {
+    expect(shownSymbol("卐")).toBe("");
+    expect(shownName("Swastika Coin")).toBe("Name hidden");
+    expect(shownName("nig" + "gercoin")).toBe("Name hidden");
+    expect(shownName("Re" + "tardCoin")).toBe("Name hidden");
+    expect(shownName("Go" + "yim")).toBe("Name hidden");
+  });
+  it("leaves crude jokes and lookalike words alone", () => {
+    expect(shownName("Cock in Cup")).toBe("Cock in Cup");
+    expect(shownName("Nazir")).toBe("Nazir");
+    expect(shownName("Spicy Cat")).toBe("Spicy Cat");
+    expect(shownSymbol(`URMOM${String.fromCodePoint(0x3164)}`)).toBe("URMOM");
   });
 });
 

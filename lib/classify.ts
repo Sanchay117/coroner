@@ -90,6 +90,26 @@ export function cleanName(s: string | null | undefined): string {
     .trim();
 }
 
+// Scam airdrops are often named after slurs or hate symbols, to provoke. Coroner shows those coins
+// without their name (the mint address still identifies them). Crude jokes are left alone: this list is
+// only for slurs and hate symbols.
+const HIDDEN_NAME =
+  /[卐卍࿕-࿘]|ᛋᛋ|ϟϟ|swastika|nigg|retard|\bhitler|\bnazis?\b|\bheil\b|\b1488\b|\bkkk\b|\bgoyim\b|\bkikes?\b|\bfag(?:g?ot)?s?\b|\btrann(?:y|ies)\b|\bchinks?\b|\bspics?\b|\bgooks?\b|\bwetbacks?\b/i;
+
+export function isHiddenName(s: string | null | undefined): boolean {
+  return HIDDEN_NAME.test(cleanName(s));
+}
+
+/** A coin's name as the site shows it: invisible characters removed, slurs and hate symbols hidden. */
+export function shownName(s: string | null | undefined): string {
+  return isHiddenName(s) ? "Name hidden" : cleanName(s);
+}
+
+/** A coin's symbol as the site shows it; empty when hidden, so callers fall back to the mint address. */
+export function shownSymbol(s: string | null | undefined): string {
+  return isHiddenName(s) ? "" : cleanName(s);
+}
+
 /**
  * `historyRead` means Coroner read the wallet's whole trade history, so a coin with no record there was
  * never bought. With only part of the history, a missing record proves nothing.
@@ -125,7 +145,7 @@ export function classify(a: TokenAccount, m: TokenMarket | null, t: TokenTrades 
 
   const copycat = isImpostor(m);
   if (copycat && (v.status === "dead" || v.status === "dying")) {
-    return { status: "spam", reason: `A copycat: its name hides an invisible character so it passes for ${cleanName(m?.symbol) || "a real token"}. ${v.reason}` };
+    return { status: "spam", reason: `A copycat: its name hides an invisible character so it passes for ${shownSymbol(m?.symbol) || "a real token"}. ${v.reason}` };
   }
   const neverBought = t ? t.buyCount === 0 : historyRead;
   if (v.status === "dead" && neverBought) {

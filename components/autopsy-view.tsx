@@ -5,7 +5,7 @@ import { PublicKey } from "@solana/web3.js";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import { netReturnLamports, packBurials, type BuryItem } from "@/lib/bury";
-import { cleanName, fmtDate, fmtSol, fmtUsd } from "@/lib/classify";
+import { fmtDate, fmtSol, fmtUsd, shownName, shownSymbol } from "@/lib/classify";
 import { lossRecordCsv, lossRecordFilename } from "@/lib/csv";
 import { TRADE_HISTORY_LIMIT, type Autopsy, type Holding, type Status } from "@/lib/types";
 import { ConnectButton, short } from "./connect-button";
@@ -34,7 +34,7 @@ function quickCause(h: Holding): string {
 
 function labelFor(hs: Holding[], account: string): string {
   const h = hs.find((x) => x.account === account);
-  return (h && (cleanName(h.market?.symbol) || h.mint.slice(0, 4))) || `${account.slice(0, 4)}...`;
+  return (h && (shownSymbol(h.market?.symbol) || h.mint.slice(0, 4))) || `${account.slice(0, 4)}...`;
 }
 
 function toItem(h: Holding): BuryItem {
@@ -45,7 +45,7 @@ function toItem(h: Holding): BuryItem {
     amountRaw: h.amountRaw,
     decimals: h.decimals,
     lamports: h.lamports,
-    label: cleanName(h.market?.symbol) || h.mint.slice(0, 4),
+    label: shownSymbol(h.market?.symbol) || h.mint.slice(0, 4),
   };
 }
 
@@ -391,8 +391,8 @@ function TagGrid({
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((h) => {
           const isBuried = buried.has(h.account);
-          const name = cleanName(h.market?.name) || "Unknown coin";
-          const symbol = cleanName(h.market?.symbol) || h.mint.slice(0, 4);
+          const name = shownName(h.market?.name) || "Unknown coin";
+          const symbol = shownSymbol(h.market?.symbol) || h.mint.slice(0, 4);
           return (
             <li key={h.account} className={`tag ${h.buryable ? "" : "tag-dim"} ${isBuried ? "opacity-90" : ""}`}>
               {isBuried && (
@@ -449,7 +449,7 @@ function Rows({ holdings, showBlocker = false }: { holdings: Holding[]; showBloc
         <li key={h.account} className="grid gap-1 py-3 sm:grid-cols-[1.2fr_1fr_1fr] sm:items-center sm:gap-4">
           <div className="min-w-0">
             <p className="truncate font-mono text-[15px] font-bold">
-              {cleanName(h.market?.symbol) || h.mint.slice(0, 4)} <span className="font-sans text-[13px] font-normal text-ink-soft">{cleanName(h.market?.name)}</span>
+              {shownSymbol(h.market?.symbol) || h.mint.slice(0, 4)} <span className="font-sans text-[13px] font-normal text-ink-soft">{shownName(h.market?.name)}</span>
             </p>
           </div>
           <p className="text-[13.5px] text-ink-soft">{showBlocker ? (h.closeBlocker ?? h.reason) : h.reason}</p>
@@ -552,7 +552,7 @@ function BurialDialog({
                   </li>
                 </ul>
                 <p className="mt-4 max-h-24 overflow-y-auto rounded-[3px] bg-paper px-3 py-2 font-mono text-[12.5px] leading-relaxed text-ink-soft">
-                  {picked.map((h) => cleanName(h.market?.symbol) || h.mint.slice(0, 4)).join(", ")}
+                  {picked.map((h) => shownSymbol(h.market?.symbol) || h.mint.slice(0, 4)).join(", ")}
                 </p>
                 {state.message && (
                   <p className={`mt-4 text-[14.5px] leading-snug ${state.stage === "failed" ? "text-stamp" : "text-ink"}`} role="status">
