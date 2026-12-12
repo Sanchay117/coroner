@@ -171,6 +171,24 @@ describe("writeCertificate", () => {
     expect(c.chain.map((l) => l.code)).toEqual(["drained", "dumped"]);
   });
 
+  // Real case, 12 Dec 2026: iCoin's pools last traded on 31 Oct, but its daily candles hold $0.05
+  // traded on 9 Dec at 24 times its death-day close.
+  it("leaves dust traded after the last trade out of the pulse and the price at death", () => {
+    const candles: Candle[] = [
+      [t0, 0.0001, 0.0005, 0.0001, 0.0004, 50_000],
+      [t0 + 20 * DAY, 0.0004, 0.0004, 0.000008, 0.00001, 90_000], // the day of the last trade
+      [t0 + 40 * DAY, 0.0002, 0.0002, 0.0002, 0.0002, 0.05], // $0.05, 20 days later
+    ];
+    const c = writeCertificate(inputs({ market: market({ liquidityUsd: 0.01 }), candles: { data: candles, receipt } }));
+    expect(c.deceased).toBe(true);
+    expect(c.chart.map((p) => p[0])).toEqual([t0, t0 + 20 * DAY]);
+    expect(c.downFromPeakPct).toBeCloseTo(0.98);
+    // A later day with real volume stays: the records disagree, and both show.
+    const real: Candle = [t0 + 41 * DAY, 0.0002, 0.0002, 0.0002, 0.0002, 25];
+    const kept = writeCertificate(inputs({ market: market({ liquidityUsd: 0.01 }), candles: { data: [...candles, real], receipt } }));
+    expect(kept.chart.map((p) => p[0])).toEqual([t0, t0 + 20 * DAY, t0 + 41 * DAY]);
+  });
+
   it("doesn't call a fall the coin recovered from a dump", () => {
     const candles: Candle[] = [
       [t0, 0.0001, 0.0001, 0.0001, 0.0001, 1000],

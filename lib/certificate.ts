@@ -117,6 +117,8 @@ export function dexName(id: string | null): string | null {
 }
 
 const DAY = 86_400_000;
+/** Under this much traded in a day after a coin's last trade, the day is dust, not life. */
+const DUST_USD = 1;
 /** A share as a whole percent that never rounds to a false 100% or 0%: 99.6% reads "over 99%". */
 export function fmtPct(x: number): string {
   const r = Math.round(x * 100);
@@ -193,22 +195,6 @@ export function writeCertificate(input: Inputs): Certificate {
       }
     : { at: null, where: null, evidence: null };
 
-  // Life: daily candles, oldest first.
-  const candles = [...(x.candles?.data ?? [])].sort((a, b) => a[0] - b[0]);
-  const chart = candles.map((c) => [c[0], c[4], c[5]] as [number, number, number]);
-  let peak: Certificate["peak"] = null;
-  if (candles.length) {
-    const top = candles.reduce((best, c) => (c[2] > best[2] ? c : best), candles[0]);
-    peak = {
-      priceUsd: top[2],
-      at: iso(top[0]),
-      evidence: { text: `Highest daily price ${fmtPrice(top[2])} on ${fmtDate(iso(top[0]))}`, receipt: x.candles!.receipt },
-    };
-  }
-  const busiest = candles.reduce<Candle | null>((b, c) => (!b || c[5] > b[5] ? c : b), null);
-  const lastClose = candles.length ? candles[candles.length - 1][4] : (m?.priceUsd ?? null);
-  const downFromPeakPct = peak && lastClose !== null && peak.priceUsd > 0 ? Math.max(0, 1 - lastClose / peak.priceUsd) : null;
-
   // Death: no trade in any pool for a month, or liquidity too thin to matter.
   const lastTradeAt = m?.lastTradeAt ?? null;
   const daysSinceTrade = lastTradeAt ? (x.now - Date.parse(lastTradeAt)) / DAY : null;
@@ -234,6 +220,29 @@ export function writeCertificate(input: Inputs): Certificate {
   const diedAt = deceased ? (lastTradeAt ?? born.at) : null;
   const died = { at: diedAt, evidence: deceased ? lastTrade.evidence : null };
   const livedDays = born.at && died.at ? Math.max(0, Math.round((Date.parse(died.at) - Date.parse(born.at)) / DAY)) : null;
+
+  // Life: daily candles, oldest first. A dead coin's life ends with its last trade, so a day after
+  // that with under $1 traded is dust, left out of the pulse and of the price at death. (iCoin, 12 Dec
+  // 2026: its pools last traded on 31 Oct, but the candles hold $0.05 traded on 9 Dec at 24 times its
+  // death-day close, which made it look only 58% down from its peak instead of 98%.) A later day with
+  // real volume stays: the two records disagree, and the certificate shows both.
+  const deathDay = diedAt ? Math.floor(Date.parse(diedAt) / DAY) * (DAY / 1000) : null;
+  const candles = [...(x.candles?.data ?? [])]
+    .sort((a, b) => a[0] - b[0])
+    .filter((c) => deathDay === null || c[0] <= deathDay || c[5] >= DUST_USD);
+  const chart = candles.map((c) => [c[0], c[4], c[5]] as [number, number, number]);
+  let peak: Certificate["peak"] = null;
+  if (candles.length) {
+    const top = candles.reduce((best, c) => (c[2] > best[2] ? c : best), candles[0]);
+    peak = {
+      priceUsd: top[2],
+      at: iso(top[0]),
+      evidence: { text: `Highest daily price ${fmtPrice(top[2])} on ${fmtDate(iso(top[0]))}`, receipt: x.candles!.receipt },
+    };
+  }
+  const busiest = candles.reduce<Candle | null>((b, c) => (!b || c[5] > b[5] ? c : b), null);
+  const lastClose = candles.length ? candles[candles.length - 1][4] : (m?.priceUsd ?? null);
+  const downFromPeakPct = peak && lastClose !== null && peak.priceUsd > 0 ? Math.max(0, 1 - lastClose / peak.priceUsd) : null;
 
   const findings = collectFindings(x, candles, busiest, born.at);
   const cause = pickCause(x, findings, deceased, dying);
