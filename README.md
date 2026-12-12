@@ -2,26 +2,26 @@
 
 **Find out what killed your Solana coins, then bury them and get your SOL back.**
 
-Try it, no sign-up: [coroner-six.vercel.app](https://coroner-six.vercel.app) · Video: coming · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
+Try it, no sign-up: [coroner-six.vercel.app](https://coroner-six.vercel.app) · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
 
-On 12 December 2026, a Solana trader bought one of that day's trending coins. Their wallet still held 75 coins, and 59 of them were dead: no trade in 30 days, or under $100 of liquidity left. The wallet shows each one as "$0.00" and says nothing else. Across 92 traders who bought a trending coin that day, 617 of the 1,649 coins they held were dead ([data and method](data/)).
+On 12 December 2026, a Solana trader bought one of that day's trending coins. Their wallet still held 74 coins, and 56 of them were dead: no trade in any of their pools for 30 days, or under $100 of liquidity left. Three were TRUMP copycats. The wallet shows each one as "$0.00" and says nothing else. Across 92 traders who bought a trending coin that day, 558 of the 1,649 coins they held were dead, 79 of them copycats ([data and method](data/)).
 
 CoinGecko found 73.3% of pump.fun wallets in profit in April 2026, and notes that unsold coins which went to zero are left out ([source](https://www.coingecko.com/research/publications/pump-fun-traders-are-making-a-comeback)). Coroner counts them.
 
-1. **Paste any Solana wallet**, or open a sample. Coroner checks every coin against CoinGecko and sorts it into alive, dying, dead or spam, by when it last traded and how much liquidity is left.
+1. **Paste any Solana wallet**, or open a sample. Coroner checks every coin against CoinGecko and sorts it into alive, dying, dead or spam, by when any of its pools last traded and how much liquidity is left. Coins that borrow the symbol of one of Solana's top coins without being it are flagged as copycats.
 2. **Open a dead coin** to read its death certificate, laid out like the WHO cause-of-death form: born, peaked, died, and the chain of causes, each line linked to the CoinGecko call behind it.
 3. **Connect, tick the dead coins and approve once.** Coroner burns what is left and closes each account, so the SOL deposit it holds comes back. Each burial is listed in a public Cemetery read from Solana.
 
-Coroner never holds your coins or SOL. It tests every transaction on Solana before you sign, and never offers a coin it couldn't check.
+Coroner never holds your coins or SOL. It tests every transaction on Solana before you sign, and never offers a coin it couldn't check in full: before calling a quiet coin dead, it checks that none of its pools has traded in 30 days.
 
-**Proof you can run:** on any examination, **Test this burial on Solana** has Solana run the exact burial transactions without a signature. For CoinGecko's own example wallet on 12 Dec 2026: 9 of 9 transactions succeed, closing 87 accounts and returning 0.1772 SOL. Across the 92 traders, 3,680 accounts Coroner can close hold 5.95 SOL.
+**Proof you can run:** on any examination, **Test this burial on Solana** has Solana run the exact burial transactions without a signature. For CoinGecko's own example wallet on 12 Dec 2026: 8 of 8 transactions succeed, closing 81 accounts and returning 0.1648 SOL. Across the 92 traders, 3,649 accounts Coroner can close hold 5.87 SOL.
 
 ### For judges: try it in 60 seconds
 
 1. Open the live link. No sign-up, no wallet needed to look.
 2. Tap **A memecoin trader** under the wallet box: most of its coins are dead, and the real result sits next to the profit on coins it sold.
-3. Tap any dead coin's tag for its certificate, then tap a small receipt number to see the exact CoinGecko call and when it was made.
-4. Press **Test this burial on Solana**: Solana runs the exact transactions without a signature and shows what would come back. To bury for real, connect a wallet that holds junk coins, tick them, press **Bury**, approve once.
+3. Tap a dead coin's name (or **Death certificate** on its tag), then tap a small receipt number to see the exact CoinGecko call and when it was made. The **Copycats** group shows coins that use the symbol of one of Solana's top coins without being it, such as three TRUMPs that aren't the TRUMP coin CoinGecko lists.
+4. Press **Test this burial on Solana**: Solana runs the exact transactions without a signature and shows what would come back. Tap a tag's eyelet to leave it out and test again. To bury for real, connect a wallet that holds junk coins, tick them, press **Bury**, approve once.
 
 ## Why
 
@@ -31,8 +31,8 @@ Wallets show dead coins as worth "$0.00" and say nothing else. Coroner tells the
 
 ## How it works
 
-1. **The examination.** Coroner reads every token account in the wallet from Solana and asks CoinGecko about each coin: when it last traded, how much liquidity its pools hold, and whether it ever left its launchpad. Plain rules sort each coin into alive, dying, dead or spam (shown on the site in full).
-2. **The certificates.** Each dead coin gets a certificate laid out like the WHO international form of medical certificate of cause of death: Part I is the chain of events that killed it, most immediate first, each with the interval before death; Part II lists other conditions (mint authority kept, top 10 wallets holding most of the supply, a copycat name). A pulse trace draws its daily trading volume and goes flat at the last trade.
+1. **The examination.** Coroner reads every token account in the wallet from Solana and asks CoinGecko about each coin: when it last traded, how much liquidity its pools hold, whether it ever left its launchpad, and which coin CoinGecko lists it as. CoinGecko's last-trade time follows a coin's top pool, so a coin whose top pool has gone quiet is checked pool by pool before it counts as dead. Plain rules sort each coin into alive, dying, dead or spam (shown on the site in full).
+2. **The certificates.** Each dead coin gets a certificate laid out like the WHO international form of medical certificate of cause of death: Part I is the chain of events that killed it, most immediate first, each with the interval before death (a honeypot nobody could sell, a copycat, liquidity pulled, a dump or a pump and dump, never leaving its launchpad, fading away); Part II lists other conditions (mint authority kept, top 10 wallets holding most of the supply, a low GeckoTerminal score). A pulse trace draws its daily trading volume and goes flat at the last trade. A coin that still trades gets no certificate: it is stamped Dying or Alive instead.
 3. **The burial.** Tick the dead coins, approve once. Coroner burns what is left of each and closes its account. Every burial is tested on Solana before the wallet is asked to sign, and lands in the public Cemetery.
 
 ## How CoinGecko API is used
@@ -41,16 +41,17 @@ The product cannot exist without it: only CoinGecko's onchain data keeps dead po
 
 | Endpoint | What Coroner does with it |
 |---|---|
-| `GET /onchain/networks/solana/tokens/multi/{mints}?include=top_pools&include_inactive_source=true` | Last trade time, liquidity, price and launchpad status (graduated or not) for up to 50 coins per call. This is the dead or alive verdict. |
+| `GET /onchain/networks/solana/tokens/multi/{mints}?include=top_pools&include_inactive_source=true` | Last trade time, liquidity, price, launchpad status (graduated or not) and the CoinGecko coin a token is listed as, for up to 50 coins per call. This is the first dead or alive verdict. |
 | `GET /onchain/wallets/{wallet}/pnl?networks=solana&per_page=300` | Average buy price and realized profit per coin: what the wallet paid for the coins it still holds, and the "real result" next to realized PnL. The first page gives `total_tokens`; a history of up to 3,000 coins is then read in full, the remaining pages in parallel. |
 | `GET /onchain/wallets/{wallet}/balances?networks=solana` | Current value of each holding. |
-| `GET /onchain/networks/solana/tokens/{mint}/pools?include_inactive_source=true` | Date and place of birth: the coin's first pool and its DEX. |
-| `GET /onchain/networks/solana/tokens/{mint}/ohlcv/day?include_inactive_source=true` | Daily candles over the coin's whole life: peak price, the worst one-day fall ("dumped"), the busiest day, and the pulse trace. |
-| `GET /onchain/networks/solana/pools/{pool}/liquidity_events` | The largest liquidity removal, with its transaction ("liquidity pulled"). |
+| `GET /onchain/networks/solana/tokens/{mint}/pools?include_inactive_source=true` | Every pool's last trade: a coin isn't called dead while any pool still trades (the token-level time follows one top pool). Also the date and place of birth: the coin's first pool and its DEX. |
+| `GET /coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=100` | Solana's 100 largest coins: a token with one's symbol that CoinGecko doesn't list as that coin is a copycat. |
+| `GET /onchain/networks/solana/tokens/{mint}/ohlcv/day?include_inactive_source=true` | Daily candles over the coin's whole life: peak price, the worst one-day fall ("dumped"), a rise and crash within its first days ("pumped and dumped"), the busiest day, and the pulse trace. |
+| `GET /onchain/networks/solana/pools/{pool}/liquidity_events` | The largest liquidity removal, with its transaction ("liquidity pulled"). CoinGecko keeps these from May 2026 and not for every DEX (pump.fun pools aren't tracked), so this cause only appears for pools it covers. |
 | `GET /onchain/networks/solana/tokens/{mint}/info` | Mint and freeze authority, honeypot flag, developer holding, top 10 holder share, GeckoTerminal score (Part II of the certificate). |
 | `GET /onchain/simple/networks/solana/token_price/{wSOL}` | SOL price, to show returned deposits in dollars. |
 
-Every number on a certificate carries a numbered receipt: the endpoint path (never the key), the source and the time it was fetched. "Data by CoinGecko API" is shown wherever CoinGecko data appears.
+Every number on a certificate carries a numbered receipt: the endpoint path (never the key), the source and the time it was fetched. That includes what the wallet paid and what it could sell for. "Data by CoinGecko API" is shown wherever CoinGecko data appears.
 
 Without a key (local development), Coroner falls back to CoinGecko's public onchain API (GeckoTerminal), which has the same response shapes but no wallet endpoints and a low rate limit.
 
@@ -63,18 +64,20 @@ Without a key (local development), Coroner falls back to CoinGecko's public onch
 - **The Cemetery:** every burial carries a read-only marker address, `CoronerCemetery1111111111111111111111111111` (it owns nothing and signs nothing, like a Solana Pay reference). The Cemetery page lists burials straight from Solana with `getSignaturesForAddress`, so the record doesn't depend on Coroner's server.
 - **RPC proxy:** the browser talks to Solana through `/api/rpc`, which only allows the methods a burial needs.
 
-**Proof on mainnet (12 Dec 2026):** the site's **Test this burial on Solana** button, and `scripts/simulate-burial.ts` from the command line, build the exact transactions a wallet would be asked to sign and simulate them on mainnet without a signature. For CoinGecko's own example wallet (`J3k4...TR4p`), 87 dead or empty accounts packed into 9 transactions, and **9 of 9 would succeed**, using 28,000 to 61,000 compute units each. For the "A memecoin trader" sample, 13 of 13 succeed, closing 220 accounts.
+**Proof on mainnet (12 Dec 2026):** the site's **Test this burial on Solana** button, and `scripts/simulate-burial.ts` from the command line, build the exact transactions a wallet would be asked to sign and simulate them on mainnet without a signature. For CoinGecko's own example wallet (`J3k4...TR4p`), 81 dead or empty accounts packed into 8 transactions, and **8 of 8 would succeed**, using 28,000 to 61,000 compute units each. For the "A memecoin trader" sample, 13 of 13 succeed, closing 218 accounts.
 
 ## How Coroner decides
 
 | Status | Rule |
 |---|---|
-| Dead | No trade in 30 days, or under $100 of liquidity left across all its pools |
+| Dead | No trade in any of its pools for 30 days, or under $100 of liquidity left across all its pools |
 | Dying | Under $5,000 of liquidity, or no trade in 7 days (never offered for burial) |
-| Spam | Dead, and either a copycat (its name hides invisible characters to pass for a famous coin) or a coin CoinGecko has no record of the wallet buying |
+| Spam | Dead, and either a copycat or a coin CoinGecko has no record of the wallet buying |
 | Alive | Trading, with enough liquidity to sell |
 
-"Could sell for" caps a coin's value at half its pool liquidity, and dead coins count as zero. A coin whose market lookup fails is left out of the examination and never offered for burial: unchecked is not the same as dead.
+A **copycat** uses the symbol of one of Solana's 100 largest coins on CoinGecko without being listed as that coin (one sample wallet holds three TRUMP copycats), or hides invisible characters in its name to pass for another. A copycat that still trades keeps its status, with a warning.
+
+"Could sell for" caps a coin's value at half its pool liquidity, and dead coins count as zero. A coin whose market lookup fails is left out of the examination and never offered for burial: unchecked is not the same as dead. The same goes for a coin whose top pool has gone quiet but whose other pools couldn't be read: it is shown as dead but not offered for burial until a later check succeeds.
 
 **The real result** is realized profit on coins already sold, plus what the coins still held could sell for, minus what was paid for them. Three rules keep it fair:
 
@@ -108,7 +111,14 @@ Stack: Next.js 16 (App Router, Cache Components), React 19, Tailwind 4, `@solana
 
 ## Screenshots
 
-Coming with the live deploy.
+At phone width, 12 Dec 2026: the first screen; the "A memecoin trader" sample; a TRUMP copycat's certificate (Part I, Part II and the underlying cause); the burial tested on Solana without a signature.
+
+<p>
+  <img src="docs/home.jpg" width="200" alt="Coroner's first screen: find out what killed your coins, a wallet box, and sample wallets">
+  <img src="docs/examination.jpg" width="200" alt="Examination: 56 of 74 coins in this wallet are dead, and the real result of -$24,728">
+  <img src="docs/certificate.jpg" width="200" alt="Certificate of a TRUMP copycat: liquidity ran out, lost over 99% on launch day, underlying cause a copycat">
+  <img src="docs/burial-test.jpg" width="200" alt="Burial test: all 13 transactions would succeed, closing 218 accounts and returning 0.43208 SOL">
+</p>
 
 ## Limits
 
@@ -116,6 +126,7 @@ Coming with the live deploy.
 - What a wallet paid comes from CoinGecko's wallet data. Coins that arrived by transfer or airdrop have no known cost, so the real result leaves them out rather than guess. A coin bought with another wallet and sent over counts as arrived.
 - Burning is permanent. Coroner only offers it for coins that have stopped trading, and asks before every transaction.
 - Collectibles (NFTs) and frozen accounts are left alone.
+- The copycat check knows Solana's 100 largest coins. A copycat of a smaller coin is only caught if its name hides characters.
 
 ## License
 
