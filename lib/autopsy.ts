@@ -33,6 +33,7 @@ export async function autopsy(wallet: string, now = Date.now()): Promise<Autopsy
     ),
     optional(getWalletBalances(wallet), "CoinGecko's wallet balances didn't load this time, so values come from last traded prices.", notes),
   ]);
+  const optionalFailed = notes.length > 0;
 
   // A coin whose market lookup failed is unchecked, not dead: leave it out entirely so it can
   // never be offered for burial by mistake.
@@ -76,6 +77,7 @@ export async function autopsy(wallet: string, now = Date.now()): Promise<Autopsy
     summary: summarize(holdings, pnl?.realizedUsd ?? null, pnlKnown),
     holdings,
     unchecked: unchecked.size,
+    complete: unchecked.size === 0 && !optionalFailed,
     receipts,
     notes,
   };

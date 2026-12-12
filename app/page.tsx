@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CertificateSkeleton, CertificateView } from "@/components/certificate-view";
 import { DataByCoinGecko } from "@/components/site-chrome";
 import { WalletForm } from "@/components/wallet-form";
-import { certificateFor } from "@/lib/certificate";
+import { cachedCertificate } from "@/lib/cached";
 import { RULES } from "@/lib/classify";
 import { SAMPLES, SHOWCASE_MINTS } from "@/lib/samples";
 import Link from "next/link";
@@ -12,12 +12,12 @@ async function Showcase() {
   await connection();
   const mint = SHOWCASE_MINTS[0];
   try {
-    const cert = await certificateFor(mint);
+    const cert = await cachedCertificate(mint);
     return (
       <div>
         <CertificateView cert={cert} compact />
         <p className="mt-3 text-[13px] text-ink-faint">
-          A real certificate, written from CoinGecko data when this page loaded.{" "}
+          A real certificate, written from CoinGecko data and refreshed every hour.{" "}
           <Link className="link text-ink-soft" href={`/c/${mint}`}>
             Read it in full
           </Link>

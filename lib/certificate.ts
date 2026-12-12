@@ -73,6 +73,8 @@ export interface Certificate {
   chart: [number, number, number][];
   busiestDay: { at: string; volumeUsd: number } | null;
   receipts: Receipt[];
+  /** False when a detail didn't load (rate limit, outage), so the site re-checks soon instead of keeping it. */
+  complete: boolean;
 }
 
 const DEX_NAMES: Record<string, string> = {
@@ -259,6 +261,7 @@ export function writeCertificate(x: Inputs): Certificate {
     chart,
     busiestDay: busiest && busiest[5] > 0 ? { at: iso(busiest[0]), volumeUsd: busiest[5] } : null,
     receipts,
+    complete: true,
   };
 }
 
@@ -384,11 +387,12 @@ function pickCause(x: Inputs, findings: Finding[], deceased: boolean): Certifica
 }
 
 /** A missing detail (rate limit, outage) should thin the certificate, not void it. */
-async function optional<T>(p: Promise<T | null>): Promise<T | null> {
+async function optional<T>(p: Promise<T | null>, onFail: () => void): Promise<T | null> {
   try {
     return await p;
   } catch (e) {
     console.warn("certificate detail skipped:", (e as Error).message);
+    onFail();
     return null;
   }
 }
@@ -399,16 +403,19 @@ export async function certificateFor(mint: string, now = Date.now()): Promise<Ce
   // Without the market lookup we can't tell "never traded" from "unknown": don't guess.
   if (failed.length) throw new Error("CoinGecko market data unavailable");
   const market = markets.get(mint) ?? null;
+  let skipped = 0;
+  const skip = () => skipped++;
   const [info, pools, candles] = await Promise.all([
-    market ? optional(getTokenInfo(mint)) : Promise.resolve(null),
-    market ? optional(getTokenPools(mint)) : Promise.resolve(null),
-    market ? optional(getDailyCandles(mint, market.topPool)) : Promise.resolve(null),
+    market ? optional(getTokenInfo(mint), skip) : Promise.resolve(null),
+    market ? optional(getTokenPools(mint), skip) : Promise.resolve(null),
+    market ? optional(getDailyCandles(mint, market.topPool), skip) : Promise.resolve(null),
   ]);
   let liquidity: Inputs["liquidity"] = null;
   const mainPool = market?.launchpad?.migratedPool ?? market?.topPool ?? null;
   if (market && mainPool && cgMode() === "pro") {
-    const ev = await optional(getLiquidityEvents(mainPool));
+    const ev = await optional(getLiquidityEvents(mainPool), skip);
     if (ev) liquidity = { ...ev, pool: mainPool };
   }
-  return writeCertificate({ mint, market, marketReceipt: receipts[0], info, pools, candles, liquidity, now });
+  const cert = writeCertificate({ mint, market, marketReceipt: receipts[0], info, pools, candles, liquidity, now });
+  return { ...cert, complete: skipped === 0 };
 }

@@ -68,6 +68,15 @@ describe("autopsy safety", () => {
     expect(a.holdings.map((h) => h.mint).sort()).toEqual(["DEAD", "EMPTY"]);
     expect(a.holdings.find((h) => h.mint === "DEAD")?.buryable).toBe(true);
     expect(a.notes[0]).toMatch(/1 coin couldn't be checked/);
+    expect(a.unchecked).toBe(1);
+    expect(a.complete).toBe(false); // so the site won't keep this partial result for long
+  });
+
+  it("marks a full examination complete", async () => {
+    state.accounts = [account("DEAD")];
+    state.markets.set("DEAD", deadMarket("DEAD"));
+    const a = await autopsy("Wallet", NOW);
+    expect(a.complete).toBe(true);
   });
 
   it("refuses to finish when no coin could be checked", async () => {
@@ -84,5 +93,6 @@ describe("autopsy safety", () => {
     expect(a.summary.realizedUsd).toBeNull();
     expect(a.holdings[0].status).toBe("dead");
     expect(a.notes.join(" ")).toMatch(/trade history/);
+    expect(a.complete).toBe(false);
   });
 });

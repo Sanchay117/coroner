@@ -4,8 +4,12 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AutopsyView } from "@/components/autopsy-view";
 import { autopsy } from "@/lib/autopsy";
+import { cachedSampleAutopsy } from "@/lib/cached";
 import { getSolPriceUsd } from "@/lib/market";
+import { SAMPLES } from "@/lib/samples";
 import { isAddress } from "@/lib/solana";
+
+const SAMPLE_WALLETS = new Set(SAMPLES.map((s) => s.address));
 
 // Big wallets on a cold cache can take a while on the first visit.
 export const maxDuration = 60;
@@ -45,7 +49,8 @@ async function Examination({ params }: { params: PageProps<"/w/[address]">["para
   }
   let result;
   try {
-    const [a, sol] = await Promise.all([autopsy(address), getSolPriceUsd()]);
+    const examine = SAMPLE_WALLETS.has(address) ? cachedSampleAutopsy(address) : autopsy(address);
+    const [a, sol] = await Promise.all([examine, getSolPriceUsd()]);
     result = { a, sol };
   } catch (e) {
     console.error("examination failed", address, e);

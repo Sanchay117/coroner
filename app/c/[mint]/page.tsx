@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CertificateSkeleton, CertificateView } from "@/components/certificate-view";
 import { ShareRow } from "@/components/share-row";
-import { certificateFor } from "@/lib/certificate";
+import { cachedCertificate } from "@/lib/cached";
 import { fmtDate } from "@/lib/classify";
 import { holderLine } from "@/lib/holder";
 import { isAddress } from "@/lib/solana";
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/c/[mint]">): Prom
   const { mint } = await params;
   if (!isAddress(mint)) return { title: "Death certificate" };
   try {
-    const c = await certificateFor(mint);
+    const c = await cachedCertificate(mint);
     const title = c.deceased ? `Death certificate: ${c.name} (${c.symbol})` : `${c.name} (${c.symbol}) is still alive`;
     const description = c.deceased
       ? `Underlying cause: ${c.cause.title}. Born ${fmtDate(c.born.at)}${c.born.where ? ` on ${c.born.where}` : ""}, last trade ${fmtDate(c.died.at)}. Written by Coroner from CoinGecko data.`
@@ -64,7 +64,7 @@ async function Certificate({ params, searchParams }: Pick<PageProps<"/c/[mint]">
 
   let cert;
   try {
-    cert = await certificateFor(mint);
+    cert = await cachedCertificate(mint);
   } catch (e) {
     console.error("certificate failed", mint, e);
     return (

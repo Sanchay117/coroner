@@ -111,6 +111,8 @@ export interface Autopsy {
   holdings: Holding[];
   /** Coins left out because CoinGecko didn't answer for them (never treated as dead). */
   unchecked: number;
+  /** False when anything was left out or didn't load, so the site re-checks soon instead of keeping it. */
+  complete: boolean;
   receipts: Record<string, Receipt>;
   notes: string[];
 }

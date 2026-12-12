@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { certificateFor, certificateNumber } from "@/lib/certificate";
+import { cachedCertificate } from "@/lib/cached";
+import { certificateNumber } from "@/lib/certificate";
 import { fmtDate } from "@/lib/classify";
 import { allText, Card, ogFonts, type CardText } from "@/lib/og";
 import { isAddress } from "@/lib/solana";
@@ -14,7 +15,7 @@ function clip(s: string, n: number) {
 
 export default async function Image({ params }: { params: Promise<{ mint: string }> }) {
   const { mint } = await params;
-  const cert = isAddress(mint) ? await certificateFor(mint).catch(() => null) : null;
+  const cert = isAddress(mint) ? await cachedCertificate(mint).catch(() => null) : null;
 
   const t: CardText = cert
     ? {
