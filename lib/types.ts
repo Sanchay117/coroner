@@ -109,6 +109,8 @@ export interface Autopsy {
   mode: "pro" | "public";
   summary: Summary;
   holdings: Holding[];
+  /** Coins left out because CoinGecko didn't answer for them (never treated as dead). */
+  unchecked: number;
   receipts: Record<string, Receipt>;
   notes: string[];
 }

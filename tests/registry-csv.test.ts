@@ -77,6 +77,7 @@ const autopsyFixture: Autopsy = {
     }),
     holding({ account: "Nft11111111111111111111111111111111111111111", status: "nft", decimals: 0, buryable: false }),
   ],
+  unchecked: 0,
   receipts: {},
   notes: [],
 };

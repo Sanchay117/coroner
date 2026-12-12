@@ -75,6 +75,7 @@ export async function autopsy(wallet: string, now = Date.now()): Promise<Autopsy
     mode: cgMode(),
     summary: summarize(holdings, pnl?.realizedUsd ?? null, pnlKnown),
     holdings,
+    unchecked: unchecked.size,
     receipts,
     notes,
   };
