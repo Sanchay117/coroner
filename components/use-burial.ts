@@ -8,7 +8,7 @@ import type { Transaction } from "@solana/web3.js";
 import bs58 from "bs58";
 import { useCallback, useState } from "react";
 import { packBurials, type BuryItem } from "@/lib/bury";
-import { blockHeight, freshAccounts, latestBlockhash, sendRaw, signatureStatuses, simulate } from "@/lib/rpc-client";
+import { blockHeight, freshAccounts, latestBlockhash, sendRaw, signatureStatuses, simulate, type SimResult } from "@/lib/rpc-client";
 
 export type Stage = "idle" | "checking" | "signing" | "sending" | "done" | "failed";
 
@@ -43,6 +43,19 @@ function base64(tx: Transaction): string {
   return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
 }
 
+/** Runs `fn` over the list a few at a time, keeping order. */
+async function inChunks<T, R>(list: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < list.length; i += size) out.push(...(await Promise.all(list.slice(i, i + size).map(fn))));
+  return out;
+}
+
+/** The program's own complaint, from the simulation logs, in a few words. */
+function simReason(sim: SimResult): string {
+  const line = (sim.logs ?? []).find((l) => /Error:|failed/i.test(l));
+  return line ? line.replace(/^Program \w+ /, "").slice(0, 120) : JSON.stringify(sim.err);
+}
+
 export function useBurial() {
   const { publicKey, signAllTransactions, signTransaction } = useWallet();
   const [state, setState] = useState<BurialState>(IDLE);
@@ -74,15 +87,28 @@ export function useBurial() {
         }
 
         // 2. Pack and check every transaction against Solana before asking for a signature.
+        //    If one fails, find the coin that fails on its own and leave it out, so one stubborn
+        //    coin never blocks the rest.
         const { blockhash, lastValidBlockHeight } = await latestBlockhash();
-        const burials = packBurials(publicKey, ready, blockhash);
-        for (const b of burials) {
-          const sim = await simulate(base64(b.tx));
-          if (sim.err) {
-            const detail = JSON.stringify(sim.err);
-            const log = (sim.logs ?? []).filter((l) => /Error|failed|insufficient/i.test(l)).slice(-2).join(" ");
-            throw new Error(`A check before signing failed (${detail}${log ? `: ${log}` : ""}). Nothing was sent. Refresh the examination and try again.`);
+        let burials = packBurials(publicKey, ready, blockhash);
+        const sims = await inChunks(burials, 4, (b) => simulate(base64(b.tx)));
+        const failed = burials.filter((_, i) => sims[i].err);
+        if (failed.length) {
+          const first = sims.find((s) => s.err)!;
+          if (/InsufficientFunds|AccountNotFound/i.test(JSON.stringify(first.err))) throw new Error("InsufficientFundsForFee");
+          const suspects = failed.flatMap((b) => b.items);
+          const alone = await inChunks(suspects, 4, (it) => simulate(base64(packBurials(publicKey, [it], blockhash)[0].tx)));
+          const bad = new Set(suspects.filter((_, i) => alone[i].err).map((it) => it.account));
+          if (bad.size === 0) throw new Error(`A check before signing failed (${JSON.stringify(first.err)}). Nothing was sent. Try again with fewer coins ticked.`);
+          suspects.forEach((it, i) => {
+            if (bad.has(it.account)) skipped.push({ account: it.account, reason: `Solana refused it in a test run (${simReason(alone[i])}).` });
+          });
+          const keep = ready.filter((it) => !bad.has(it.account));
+          if (!keep.length) {
+            setState({ ...IDLE, stage: "failed", message: "Solana refused every ticked coin in a test run. Nothing was sent.", skipped });
+            return;
           }
+          burials = packBurials(publicKey, keep, blockhash);
         }
 
         // 3. One approval for all of them.

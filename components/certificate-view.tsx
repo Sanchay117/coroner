@@ -1,7 +1,7 @@
 // The death certificate. Part I and Part II follow the WHO international form of medical
 // certificate of cause of death; every fact carries a numbered receipt for the call behind it.
 
-import type { Certificate, Evidence } from "@/lib/certificate";
+import { certificateNumber, type Certificate, type Evidence } from "@/lib/certificate";
 import { fmtDate, fmtPrice, fmtUsd } from "@/lib/classify";
 import type { Receipt } from "@/lib/types";
 import { DataByCoinGecko } from "./site-chrome";
@@ -51,10 +51,6 @@ function Field({ label, children, className = "" }: { label: string; children: R
       <div className="typed mt-1 text-[15.5px] leading-snug">{children}</div>
     </div>
   );
-}
-
-export function certificateNumber(mint: string): string {
-  return `CR-${mint.slice(0, 4).toUpperCase()}-${mint.slice(-4).toUpperCase()}`;
 }
 
 export function CertificateView({ cert, holder, compact = false }: { cert: Certificate; holder?: HolderLine | null; compact?: boolean }) {

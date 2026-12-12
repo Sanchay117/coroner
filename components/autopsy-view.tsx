@@ -32,6 +32,11 @@ function quickCause(h: Holding): string {
   return "Stopped trading";
 }
 
+function labelFor(hs: Holding[], account: string): string {
+  const h = hs.find((x) => x.account === account);
+  return (h && (cleanName(h.market?.symbol) || h.mint.slice(0, 4))) || `${account.slice(0, 4)}...`;
+}
+
 function toItem(h: Holding): BuryItem {
   return {
     account: h.account,
@@ -468,6 +473,20 @@ function BurialDialog({
                   {buriedCount} {buriedCount === 1 ? "coin" : "coins"} buried.
                 </h2>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{fmtSol(returned)} SOL came back to this wallet. The burial is now part of the Cemetery.</p>
+                {state.skipped.length > 0 && (
+                  <div className="mt-3 rounded-[3px] bg-paper px-3 py-2 text-[13px] leading-snug text-ink-soft">
+                    <p className="font-semibold text-ink">
+                      {state.skipped.length} left out, still in the wallet:
+                    </p>
+                    <ul className="mt-1 space-y-0.5">
+                      {state.skipped.slice(0, 5).map((s) => (
+                        <li key={s.account}>
+                          {labelFor(picked, s.account)}: {s.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <ul className="mt-4 space-y-1 font-mono text-[13px]">
                   {state.sent.map((t) => (
                     <li key={t.signature}>

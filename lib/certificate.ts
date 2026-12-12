@@ -84,6 +84,11 @@ const DEX_NAMES: Record<string, string> = {
   believe: "Believe",
 };
 
+/** A stable certificate number from the mint, so the same coin always gets the same one. */
+export function certificateNumber(mint: string): string {
+  return `CR-${mint.slice(0, 4).toUpperCase()}-${mint.slice(-4).toUpperCase()}`;
+}
+
 export function dexName(id: string | null): string | null {
   if (!id) return null;
   return DEX_NAMES[id] ?? id.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
