@@ -1,7 +1,9 @@
-// Writes a death certificate for one token: when it was born, when it peaked, when it died, and
-// the most likely cause, each line backed by the CoinGecko call it came from.
+// Writes a death certificate for one token, laid out like the WHO international form of medical
+// certificate of cause of death: Part I is the chain of events that led to death, newest first,
+// each with how long before death it began; Part II lists other conditions that contributed.
+// Every line carries the CoinGecko call it came from.
 
-import { cleanName, fmtDate, fmtUsd, RULES } from "./classify";
+import { cleanName, fmtDate, fmtPrice, fmtUsd, RULES } from "./classify";
 import { cgMode } from "./cg";
 import {
   getDailyCandles,
@@ -25,6 +27,16 @@ export interface Evidence {
 
 export type CauseCode = "honeypot" | "never_graduated" | "liquidity_pulled" | "dumped" | "faded" | "no_market" | "alive";
 
+/** One line of Part I: a condition, when it began, and how long before death that was. */
+export interface ChainLine {
+  code: CauseCode | "stopped" | "drained";
+  text: string;
+  onset: string | null;
+  /** "6 months", "same day", "at death". */
+  interval: string;
+  evidence: Evidence[];
+}
+
 export interface Certificate {
   mint: string;
   name: string;
@@ -40,10 +52,17 @@ export interface Certificate {
   livedDays: number | null;
   downFromPeakPct: number | null;
   liquidityUsd: number | null;
+  priceUsd: number | null;
+  /** The underlying cause: the one headline a reader takes away. */
   cause: { code: CauseCode; title: string; detail: string; evidence: Evidence[] };
+  /** Part I, from the immediate cause down to the earliest condition. */
+  chain: ChainLine[];
+  /** Part II: other significant conditions. */
   complications: Evidence[];
-  /** Daily closes, oldest first, for the life chart: [unix seconds, close]. */
-  chart: [number, number][];
+  /** Daily candles, oldest first, for the pulse trace: [unix seconds, close, volume USD]. */
+  chart: [number, number, number][];
+  busiestDay: { at: string; volumeUsd: number } | null;
+  receipts: Receipt[];
 }
 
 const DEX_NAMES: Record<string, string> = {
@@ -57,7 +76,7 @@ const DEX_NAMES: Record<string, string> = {
   meteora: "Meteora",
   "meteora-dlmm": "Meteora",
   "meteora-damm-v2": "Meteora",
-  "meteora-dbc": "Meteora DBC",
+  "meteora-dbc": "Meteora",
   orca: "Orca",
   "letsbonk-fun": "LetsBonk",
   "boop-fun": "Boop",
@@ -74,7 +93,17 @@ const DAY = 86_400_000;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const iso = (unix: number) => new Date(unix * 1000).toISOString();
 
-interface Inputs {
+export function interval(fromIso: string | null, toIso: string | null): string {
+  if (!fromIso || !toIso) return "unknown";
+  const days = (Date.parse(toIso) - Date.parse(fromIso)) / DAY;
+  if (days < 1) return "same day";
+  if (days < 2) return "1 day";
+  if (days < 60) return `${Math.floor(days)} days`;
+  if (days < 730) return `${Math.floor(days / 30)} months`;
+  return `${Math.floor(days / 365)} years`;
+}
+
+export interface Inputs {
   mint: string;
   market: TokenMarket | null;
   marketReceipt?: Receipt;
@@ -85,12 +114,22 @@ interface Inputs {
   now: number;
 }
 
+interface Finding {
+  code: CauseCode;
+  title: string;
+  detail: string;
+  line: string;
+  onset: string | null;
+  evidence: Evidence[];
+}
+
 /** Pure: turns fetched data into a certificate. Separate from fetching so it can be tested. */
 export function writeCertificate(x: Inputs): Certificate {
   const m = x.market;
   const name = cleanName(m?.name) || "Unknown token";
   const symbol = cleanName(m?.symbol) || x.mint.slice(0, 4);
   const impostorOf = m && (m.name !== cleanName(m.name) || m.symbol !== cleanName(m.symbol)) ? symbol : null;
+  const nowIso = new Date(x.now).toISOString();
 
   // Birth: the oldest pool CoinGecko knows for the token.
   const pools = x.pools?.data ?? [];
@@ -105,16 +144,17 @@ export function writeCertificate(x: Inputs): Certificate {
 
   // Life: daily candles, oldest first.
   const candles = [...(x.candles?.data ?? [])].sort((a, b) => a[0] - b[0]);
-  const chart = candles.map((c) => [c[0], c[4]] as [number, number]);
+  const chart = candles.map((c) => [c[0], c[4], c[5]] as [number, number, number]);
   let peak: Certificate["peak"] = null;
   if (candles.length) {
     const top = candles.reduce((best, c) => (c[2] > best[2] ? c : best), candles[0]);
     peak = {
       priceUsd: top[2],
       at: iso(top[0]),
-      evidence: { text: `Highest daily price ${fmtUsd(top[2])} on ${fmtDate(iso(top[0]))}`, receipt: x.candles!.receipt },
+      evidence: { text: `Highest daily price ${fmtPrice(top[2])} on ${fmtDate(iso(top[0]))}`, receipt: x.candles!.receipt },
     };
   }
+  const busiest = candles.reduce<Candle | null>((b, c) => (!b || c[5] > b[5] ? c : b), null);
   const lastClose = candles.length ? candles[candles.length - 1][4] : (m?.priceUsd ?? null);
   const downFromPeakPct = peak && lastClose !== null && peak.priceUsd > 0 ? Math.max(0, 1 - lastClose / peak.priceUsd) : null;
 
@@ -127,8 +167,9 @@ export function writeCertificate(x: Inputs): Certificate {
     (daysSinceTrade !== null && daysSinceTrade >= RULES.deadDays) ||
     (liq !== null && liq < RULES.deadLiquidityUsd) ||
     (daysSinceTrade === null && (liq === null || liq < RULES.deadLiquidityUsd));
+  const diedAt = deceased ? (lastTradeAt ?? born.at) : null;
   const died = {
-    at: deceased ? lastTradeAt : null,
+    at: diedAt,
     evidence: lastTradeAt
       ? { text: `Last trade ${fmtDate(lastTradeAt)}; ${fmtUsd(liq)} of liquidity left`, receipt: x.marketReceipt }
       : m
@@ -137,20 +178,49 @@ export function writeCertificate(x: Inputs): Certificate {
   };
   const livedDays = born.at && died.at ? Math.max(0, Math.round((Date.parse(died.at) - Date.parse(born.at)) / DAY)) : null;
 
-  const cause = findCause(x, candles, deceased);
+  const findings = collectFindings(x, candles, busiest, born.at);
+  const cause = pickCause(x, findings, deceased);
 
+  // Part I: the immediate cause, then every finding, newest onset first.
+  const chain: ChainLine[] = [];
+  if (deceased && m) {
+    const drained = liq !== null && liq < RULES.deadLiquidityUsd;
+    chain.push({
+      code: drained ? "drained" : "stopped",
+      text: drained
+        ? `Liquidity ran out: ${fmtUsd(liq)} left in its pools, so no sale can get anything back`
+        : `Trading stopped: nobody has bought or sold it since ${fmtDate(lastTradeAt)}`,
+      onset: diedAt,
+      interval: "at death",
+      evidence: died.evidence ? [died.evidence] : [],
+    });
+    // Newest onset first; on the same day, the nearer cause comes before the deeper condition.
+    const ordered = [...findings].sort(
+      (a, b) => Date.parse(b.onset ?? "1970") - Date.parse(a.onset ?? "1970") || DEPTH.indexOf(a.code) - DEPTH.indexOf(b.code),
+    );
+    for (const f of ordered) {
+      if (chain.length >= 4) break;
+      chain.push({ code: f.code, text: f.line, onset: f.onset, interval: interval(f.onset, diedAt), evidence: f.evidence });
+    }
+  } else if (!m) {
+    chain.push({ code: "no_market", text: cause.detail, onset: null, interval: "from birth", evidence: [] });
+  }
+
+  // Part II: conditions that made it worse.
   const complications: Evidence[] = [];
   const info = x.info?.data;
+  if (impostorOf) complications.push({ text: `A copycat: its name hides invisible characters so it looks like ${impostorOf}.`, receipt: x.marketReceipt });
   if (info) {
     const r = x.info!.receipt;
-    if (info.mintAuthority && info.mintAuthority !== "no") complications.push({ text: "Its creator can still mint more tokens.", receipt: r });
-    if (info.freezeAuthority && info.freezeAuthority !== "no") complications.push({ text: "Its creator can freeze holders' tokens.", receipt: r });
+    if (info.mintAuthority && info.mintAuthority !== "no") complications.push({ text: "Its creator can still mint more of it.", receipt: r });
+    if (info.freezeAuthority && info.freezeAuthority !== "no") complications.push({ text: "Its creator can freeze holders' coins.", receipt: r });
     if (info.developerHoldingPct !== null && info.developerHoldingPct >= 10)
       complications.push({ text: `The developer still holds ${info.developerHoldingPct.toFixed(1)}% of the supply.`, receipt: r });
     if (info.top10Pct !== null && info.top10Pct >= 50) complications.push({ text: `The top 10 wallets hold ${info.top10Pct.toFixed(1)}% of the supply.`, receipt: r });
     if (info.gtScore !== null && info.gtScore < 30) complications.push({ text: `GeckoTerminal trust score ${Math.round(info.gtScore)} out of 100.`, receipt: r });
   }
-  if (impostorOf) complications.unshift({ text: `A copycat: the name hides invisible characters so it looks like ${impostorOf}.`, receipt: x.marketReceipt });
+
+  const receipts = [x.marketReceipt, x.pools?.receipt, x.candles?.receipt, x.info?.receipt, x.liquidity?.receipt].filter((r): r is Receipt => Boolean(r));
 
   return {
     mint: x.mint,
@@ -158,7 +228,7 @@ export function writeCertificate(x: Inputs): Certificate {
     symbol,
     image: m?.image ?? null,
     impostorOf,
-    issuedAt: new Date(x.now).toISOString(),
+    issuedAt: nowIso,
     mode: cgMode(),
     deceased,
     born,
@@ -167,62 +237,63 @@ export function writeCertificate(x: Inputs): Certificate {
     livedDays,
     downFromPeakPct,
     liquidityUsd: liq,
+    priceUsd: m?.priceUsd ?? null,
     cause,
+    chain,
     complications,
     chart,
+    busiestDay: busiest && busiest[5] > 0 ? { at: iso(busiest[0]), volumeUsd: busiest[5] } : null,
+    receipts,
   };
 }
 
-function findCause(x: Inputs, candles: Candle[], deceased: boolean): Certificate["cause"] {
+function collectFindings(x: Inputs, candles: Candle[], busiest: Candle | null, bornAt: string | null): Finding[] {
   const m = x.market;
-  if (!m) {
-    return {
-      code: "no_market",
-      title: "Never traded",
-      detail: "CoinGecko has no trading pool for this token on any exchange it tracks. It was likely sent to wallets as spam.",
-      evidence: [],
-    };
-  }
+  const out: Finding[] = [];
+  if (!m) return out;
+
   if (x.info?.data.isHoneypot === "yes") {
-    return {
+    out.push({
       code: "honeypot",
       title: "Honeypot",
-      detail: "Buyers could get in but could not sell. The trap was built into the token.",
+      detail: "Buyers could get in but could not sell. The trap was built into the coin.",
+      line: "Honeypot: built so that buyers could not sell",
+      onset: bornAt,
       evidence: [{ text: "Flagged as a honeypot", receipt: x.info.receipt }],
-    };
+    });
   }
-  if (!deceased) {
-    return {
-      code: "alive",
-      title: "Not dead yet",
-      detail: `Still trading, with ${fmtUsd(m.liquidityUsd)} of liquidity.`,
-      evidence: x.marketReceipt ? [{ text: "Current liquidity and last trade", receipt: x.marketReceipt }] : [],
-    };
-  }
+
   const lp = m.launchpad;
   if (lp && !lp.completed) {
     const where = dexName(x.pools?.data.find((p) => p.dex)?.dex ?? null) ?? "its launchpad";
-    const reached = lp.graduationPct !== null ? ` It got ${Math.round(lp.graduationPct)}% of the way.` : "";
-    return {
+    // CoinGecko reports 0 when it has no progress figure, so only quote a real one.
+    const progress = lp.graduationPct !== null && lp.graduationPct > 0 ? Math.round(lp.graduationPct) : null;
+    out.push({
       code: "never_graduated",
       title: "Never graduated",
-      detail: `Stayed on the ${where} bonding curve and never raised enough to move to a real pool.${reached}`,
-      evidence: [{ text: `Launchpad status: not completed${lp.graduationPct !== null ? `, ${Math.round(lp.graduationPct)}% to graduation` : ""}`, receipt: x.marketReceipt }],
-    };
+      detail: `Stayed on the ${where} bonding curve and never raised enough to move to a real pool.${progress !== null ? ` It got ${progress}% of the way.` : ""}`,
+      line: `Never left the ${where} bonding curve${progress !== null ? ` (got ${progress}% of the way)` : ""}`,
+      onset: bornAt,
+      evidence: [{ text: `Launchpad status: not completed${progress !== null ? `, ${progress}% to graduation` : ""}`, receipt: x.marketReceipt }],
+    });
   }
-  // Liquidity pulled: one removal larger than everything left, recorded since May 2026.
+
+  // Liquidity pulled: one removal far larger than everything left (history from May 2026).
   const removes = (x.liquidity?.data ?? []).filter((e) => e.kind === "remove" && (e.usd ?? 0) >= 1000).sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
   const big = removes[0];
   if (big && (m.liquidityUsd ?? 0) < (big.usd ?? 0) * 0.1) {
-    return {
+    out.push({
       code: "liquidity_pulled",
       title: "Liquidity pulled",
       detail: `${fmtUsd(big.usd)} of liquidity was taken out in one transaction on ${fmtDate(big.at)}, leaving ${fmtUsd(m.liquidityUsd)}. The price never recovered.`,
+      line: `${fmtUsd(big.usd)} of liquidity taken out in one transaction`,
+      onset: big.at,
       evidence: [
         { text: `Removal of ${fmtUsd(big.usd)} by ${big.from.slice(0, 4)}...${big.from.slice(-4)}`, receipt: x.liquidity!.receipt, link: `https://solscan.io/tx/${big.txHash}` },
       ],
-    };
+    });
   }
+
   // Dumped: the biggest one-day fall from the previous close (or from the open on day one).
   let worst: { drop: number; at: number; from: number; to: number } | null = null;
   for (let i = 0; i < candles.length; i++) {
@@ -236,25 +307,63 @@ function findCause(x: Inputs, candles: Candle[], deceased: boolean): Certificate
   }
   if (worst && worst.drop >= 0.8) {
     const onLaunchDay = candles.length > 0 && worst.at === candles[0][0];
-    return {
+    out.push({
       code: "dumped",
       title: onLaunchDay ? "Dumped on launch day" : "Dumped",
-      detail: `Lost ${pct(worst.drop)} of its value in a single day (${fmtDate(iso(worst.at))}), from ${fmtUsd(worst.from)} to ${fmtUsd(worst.to)}. It never came back.`,
+      detail: `Lost ${pct(worst.drop)} of its value in a single day (${fmtDate(iso(worst.at))}), from ${fmtPrice(worst.from)} to ${fmtPrice(worst.to)}. It never came back.`,
+      line: `Lost ${pct(worst.drop)} of its value in one day${onLaunchDay ? ", the day it launched" : ""}`,
+      onset: iso(worst.at),
       evidence: [{ text: `Daily candle for ${fmtDate(iso(worst.at))}`, receipt: x.candles!.receipt }],
+    });
+  }
+
+  // Faded: trading peaked, then dried up.
+  if (busiest && busiest[5] > 0) {
+    out.push({
+      code: "faded",
+      title: "Faded away",
+      detail: `Trading peaked at ${fmtUsd(busiest[5])} in a day on ${fmtDate(iso(busiest[0]))}, then dried up. The last trade was ${fmtDate(m.lastTradeAt)}.`,
+      line: `Interest faded after its busiest day (${fmtUsd(busiest[5])} traded)`,
+      onset: iso(busiest[0]),
+      evidence: [{ text: `Busiest day ${fmtDate(iso(busiest[0]))}`, receipt: x.candles!.receipt }],
+    });
+  }
+  return out;
+}
+
+const PRIORITY: CauseCode[] = ["honeypot", "liquidity_pulled", "dumped", "never_graduated", "faded"];
+/** From the most immediate cause to the deepest underlying condition, for ordering Part I. */
+const DEPTH: CauseCode[] = ["faded", "dumped", "liquidity_pulled", "never_graduated", "honeypot"];
+
+function pickCause(x: Inputs, findings: Finding[], deceased: boolean): Certificate["cause"] {
+  const m = x.market;
+  if (!m) {
+    return {
+      code: "no_market",
+      title: "Never traded",
+      detail: "CoinGecko has no trading pool for this coin on any exchange it tracks. It was likely sent to wallets as spam.",
+      evidence: [],
     };
   }
-  // Faded: trading dried up.
-  const busiest = candles.reduce<Candle | null>((b, c) => (!b || c[5] > b[5] ? c : b), null);
+  const honeypot = findings.find((f) => f.code === "honeypot");
+  if (honeypot) return { code: honeypot.code, title: honeypot.title, detail: honeypot.detail, evidence: honeypot.evidence };
+  if (!deceased) {
+    return {
+      code: "alive",
+      title: "Not dead yet",
+      detail: `Still trading, with ${fmtUsd(m.liquidityUsd)} of liquidity.`,
+      evidence: x.marketReceipt ? [{ text: "Current liquidity and last trade", receipt: x.marketReceipt }] : [],
+    };
+  }
+  for (const code of PRIORITY) {
+    const f = findings.find((g) => g.code === code);
+    if (f) return { code: f.code, title: f.title, detail: f.detail, evidence: f.evidence };
+  }
   return {
     code: "faded",
     title: "Faded away",
-    detail: busiest
-      ? `Trading peaked at ${fmtUsd(busiest[5])} in a day on ${fmtDate(iso(busiest[0]))}, then dried up. The last trade was ${fmtDate(m.lastTradeAt)}.`
-      : `Trading dried up. The last trade was ${fmtDate(m.lastTradeAt)}.`,
-    evidence: [
-      ...(busiest ? [{ text: `Busiest day ${fmtDate(iso(busiest[0]))}`, receipt: x.candles!.receipt }] : []),
-      ...(x.marketReceipt ? [{ text: "Last trade time", receipt: x.marketReceipt }] : []),
-    ],
+    detail: `Trading dried up. The last trade was ${fmtDate(m.lastTradeAt)}.`,
+    evidence: x.marketReceipt ? [{ text: "Last trade time", receipt: x.marketReceipt }] : [],
   };
 }
 

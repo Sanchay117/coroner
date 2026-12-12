@@ -22,8 +22,19 @@ export function fmtUsd(n: number | null | undefined, opts: { signed?: boolean } 
   const sign = n < 0 ? "-" : opts.signed && n > 0 ? "+" : "";
   const a = Math.abs(n);
   const body =
-    a >= 1e9 ? `${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(a / 1e6).toFixed(2)}M` : a >= 1e4 ? `${Math.round(a).toLocaleString("en-US")}` : a >= 1 ? a.toFixed(2) : a === 0 ? "0" : a >= 0.01 ? a.toFixed(2) : "<0.01";
+    a >= 1e9 ? `${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `${Math.round(a).toLocaleString("en-US")}` : a >= 1 ? a.toFixed(2) : a === 0 ? "0" : a >= 0.01 ? a.toFixed(2) : "<0.01";
   return `${sign}$${body}`;
+}
+
+/** Token prices are often tiny: keep three significant digits instead of rounding to "$0.00". */
+export function fmtPrice(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "unknown";
+  if (n === 0) return "$0";
+  if (n >= 1) return fmtUsd(n);
+  if (n >= 0.01) return `$${n.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`;
+  const zeros = Math.floor(-Math.log10(n));
+  if (zeros > 12) return "under $0.000000000001";
+  return `$${n.toFixed(zeros + 3).replace(/0+$/, "")}`;
 }
 
 export function fmtSol(lamports: number): string {
@@ -48,16 +59,34 @@ export interface Verdict {
   reason: string;
 }
 
-// Hangul fillers, zero-width marks, braille blank and similar: characters that render as nothing.
-const INVISIBLE = /[­͏ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁤⠀ㅤ﻿ﾠ]/u;
+// Characters that render as nothing: soft hyphen, Hangul fillers, zero-width and direction marks,
+// braille blank, byte-order mark. Listed as code points so the source stays readable.
+const INVISIBLE_POINTS = new Set([0x00ad, 0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x2800, 0x3164, 0xfeff, 0xffa0]);
+const INVISIBLE_RANGES: [number, number][] = [
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2060, 0x2064],
+];
+
+function invisible(ch: string): boolean {
+  const cp = ch.codePointAt(0) ?? 0;
+  return INVISIBLE_POINTS.has(cp) || INVISIBLE_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
+}
+
+export function hasInvisible(s: string | null | undefined): boolean {
+  return Array.from(s ?? "").some(invisible);
+}
 
 /** Copycat tokens pad a famous name with invisible characters so it looks identical in a wallet. */
 export function isImpostor(m: TokenMarket | null): boolean {
-  return Boolean(m && (INVISIBLE.test(m.name ?? "") || INVISIBLE.test(m.symbol ?? "")));
+  return Boolean(m && (hasInvisible(m.name) || hasInvisible(m.symbol)));
 }
 
 export function cleanName(s: string | null | undefined): string {
-  return (s ?? "").replace(new RegExp(INVISIBLE.source, "gu"), "").trim();
+  return Array.from(s ?? "")
+    .filter((ch) => !invisible(ch))
+    .join("")
+    .trim();
 }
 
 export function classify(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, pnlKnown: boolean, now = Date.now()): Verdict {

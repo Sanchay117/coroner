@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHolding, classify, isImpostor, sellable, summarize } from "../lib/classify";
+import { buildHolding, classify, cleanName, fmtPrice, isImpostor, sellable, summarize } from "../lib/classify";
 import type { TokenAccount, TokenMarket, TokenTrades } from "../lib/types";
 
 const NOW = Date.parse("2026-12-12T00:00:00Z");
@@ -68,10 +68,24 @@ describe("classify", () => {
     expect(classify(acct({ decimals: 0 }), market(), null, true, NOW).status).toBe("nft");
   });
   it("spots copycats that hide invisible characters", () => {
-    const fake = market({ symbol: "URMOMㅤ", lastTradeAt: daysAgo(60) });
+    const HANGUL_FILLER = String.fromCodePoint(0x3164);
+    const fake = market({ symbol: `URMOM${HANGUL_FILLER}`, lastTradeAt: daysAgo(60) });
     expect(isImpostor(fake)).toBe(true);
     expect(isImpostor(market({ symbol: "URMOM" }))).toBe(false);
+    expect(cleanName(`URMOM${HANGUL_FILLER}`)).toBe("URMOM");
+    expect(isImpostor(market({ name: `zero${String.fromCodePoint(0x200b)}width` }))).toBe(true);
     expect(classify(acct(), fake, bought, true, NOW).status).toBe("spam");
+  });
+});
+
+describe("fmtPrice", () => {
+  it("keeps three significant digits on tiny prices", () => {
+    expect(fmtPrice(0.00001234)).toBe("$0.0000123");
+    expect(fmtPrice(0.001)).toBe("$0.001");
+    expect(fmtPrice(0.0523)).toBe("$0.0523");
+    expect(fmtPrice(2.5)).toBe("$2.50");
+    expect(fmtPrice(0)).toBe("$0");
+    expect(fmtPrice(null)).toBe("unknown");
   });
 });
 

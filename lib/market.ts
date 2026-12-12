@@ -82,6 +82,25 @@ export async function getTokensMarket(mints: string[]): Promise<{ markets: Map<s
   return { markets, receipts };
 }
 
+// ---- SOL price, to show returned deposits in dollars ---------------------------------------------
+
+const WSOL = "So11111111111111111111111111111111111111112";
+
+interface SimplePriceResponse {
+  data: { attributes: { token_prices: Record<string, string | null> } };
+}
+
+export async function getSolPriceUsd(): Promise<number | null> {
+  // On the slow public API this would hold up every examination, so it is a Pro-only nicety.
+  if (cgMode() !== "pro") return null;
+  try {
+    const r = await cgGet<SimplePriceResponse>(`/onchain/simple/networks/${NET}/token_price/${WSOL}`, { ttl: 300 });
+    return num(r?.data.data.attributes.token_prices?.[WSOL]);
+  } catch {
+    return null;
+  }
+}
+
 // ---- Wallet PnL (Analyst plan) ---------------------------------------------------------------------
 
 interface PnlStat {

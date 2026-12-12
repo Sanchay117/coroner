@@ -1,69 +1,203 @@
-import Image from "next/image";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { CertificateSkeleton, CertificateView } from "@/components/certificate-view";
+import { DataByCoinGecko } from "@/components/site-chrome";
+import { WalletForm } from "@/components/wallet-form";
+import { certificateFor } from "@/lib/certificate";
+import { RULES } from "@/lib/classify";
+import { SAMPLES, SHOWCASE_MINTS } from "@/lib/samples";
+import Link from "next/link";
+
+async function Showcase() {
+  await connection();
+  const mint = SHOWCASE_MINTS[0];
+  try {
+    const cert = await certificateFor(mint);
+    return (
+      <div>
+        <CertificateView cert={cert} compact />
+        <p className="mt-3 text-[13px] text-ink-faint">
+          A real certificate, written from CoinGecko data when this page loaded.{" "}
+          <Link className="link text-ink-soft" href={`/c/${mint}`}>
+            Read it in full
+          </Link>
+        </p>
+      </div>
+    );
+  } catch {
+    return <CertificateSkeleton compact />;
+  }
+}
+
+const FACTS = [
+  {
+    figure: "11,564,909",
+    text: "coins listed on GeckoTerminal died in 2025, by CoinGecko's count. Most of them are still sitting in someone's wallet.",
+    source: "CoinGecko Research",
+    href: "https://www.coingecko.com/research/publications/how-many-cryptocurrencies-failed",
+  },
+  {
+    figure: "73.3%",
+    text: "of pump.fun wallets were in profit in April 2026. That counts only coins people sold: CoinGecko notes that unsold coins which went to zero are left out.",
+    source: "CoinGecko Research",
+    href: "https://www.coingecko.com/research/publications/pump-fun-traders-are-making-a-comeback",
+  },
+  {
+    figure: "0.00204 SOL",
+    text: "is held as a deposit by every token account in your wallet, dead coin or not. Closing the account gives it back to you.",
+    source: "Solana docs",
+    href: "https://solana.com/docs/core/accounts",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <section className="overflow-hidden">
+        <div className="mx-auto grid max-w-6xl gap-12 px-4 pb-10 pt-8 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:gap-12 lg:pt-12">
+          <div className="settle">
+            <p className="label flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>For any Solana wallet</span>
+              <span aria-hidden="true">·</span>
+              <DataByCoinGecko className="normal-case tracking-normal" />
+            </p>
+            <h1 className="mt-4 font-display text-[42px] leading-[1.02] tracking-[-0.012em] sm:text-[56px] lg:text-[58px]">
+              Find out what killed your coins.
+              <span className="mt-3 block text-[28px] leading-[1.1] tracking-normal text-ink-soft sm:text-[34px]">Then bury them and get your SOL back.</span>
+            </h1>
+            <p className="mt-5 max-w-[50ch] text-[17px] leading-relaxed text-ink-soft">
+              Paste a wallet. Coroner checks every coin in it against CoinGecko, writes a death certificate for each dead one, and shows what they really cost you.
+            </p>
+            <div className="mt-8">
+              <WalletForm samples={SAMPLES} />
+            </div>
+          </div>
+          <div className="lg:pt-6">
+            <Suspense fallback={<CertificateSkeleton compact />}>
+              <Showcase />
+            </Suspense>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      {/* Facts strip */}
+      <section className="border-y border-rule bg-sheet/60">
+        <div className="mx-auto grid max-w-6xl gap-px px-4 sm:grid-cols-3 sm:px-6">
+          {FACTS.map((f) => (
+            <div key={f.figure} className="py-7 sm:px-6 sm:first:pl-0 sm:last:pr-0">
+              <p className="font-display text-[34px] leading-none">{f.figure}</p>
+              <p className="mt-2.5 text-[14.5px] leading-relaxed text-ink-soft">{f.text}</p>
+              <a className="link mt-2 inline-block text-[12.5px] text-ink-faint" href={f.href} target="_blank" rel="noreferrer">
+                Source: {f.source}
+              </a>
+            </div>
+          ))}
         </div>
-      </main>
+      </section>
+
+      {/* How an examination works */}
+      <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
+        <p className="label">How an examination works</p>
+        <h2 className="mt-3 max-w-[22ch] font-display text-[34px] leading-[1.08] sm:text-[44px]">Three findings, one approval.</h2>
+        <ol className="mt-10 grid gap-10 sm:grid-cols-3">
+          <li>
+            <p className="font-mono text-[13px] text-ink-faint">1. The examination</p>
+            <p className="mt-2 text-[16px] leading-relaxed">
+              Coroner reads every token account in the wallet from Solana and asks CoinGecko about each coin: its last trade, its liquidity, and whether it ever left its launchpad.
+            </p>
+          </li>
+          <li>
+            <p className="font-mono text-[13px] text-ink-faint">2. The certificates</p>
+            <p className="mt-2 text-[16px] leading-relaxed">
+              Each dead coin gets a certificate: born, peaked, died, and the chain of causes, from a launch-day dump to liquidity pulled in one transaction. Every line links to the call it came from.
+            </p>
+          </li>
+          <li>
+            <p className="font-mono text-[13px] text-ink-faint">3. The burial</p>
+            <p className="mt-2 text-[16px] leading-relaxed">
+              Tick the dead coins and approve once in your wallet. Coroner burns what is left of each and closes its account, and the 0.00204 SOL deposit in each comes back to you.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      {/* The rules */}
+      <section id="rules" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-20 sm:px-6">
+        <div className="sheet">
+          <div className="sheet-frame">
+            <div className="sheet-body grid gap-0 sm:grid-cols-[1fr_1.4fr]">
+              <div className="row px-5 py-6 sm:border-b-0 sm:border-r sm:border-rule">
+                <p className="label">How Coroner decides</p>
+                <p className="mt-2 font-display text-[28px] leading-tight">The rules, in full.</p>
+                <p className="mt-3 text-[14.5px] leading-relaxed text-ink-soft">
+                  No score, no black box. A coin&apos;s status comes from two numbers CoinGecko reports: when it last traded, and how much liquidity its pools hold.
+                </p>
+              </div>
+              <dl className="divide-y divide-rule">
+                <Rule term="Dead" stamp="text-ink">
+                  No trade in {RULES.deadDays} days, or under ${RULES.deadLiquidityUsd} of liquidity left across all its pools. Coroner offers to bury these.
+                </Rule>
+                <Rule term="Dying" stamp="text-dying">
+                  Under ${RULES.dyingLiquidityUsd.toLocaleString("en-US")} of liquidity, or no trade in {RULES.dyingDays} days. Still sellable, a little. Never buried by default.
+                </Rule>
+                <Rule term="Spam" stamp="text-stamp">
+                  Dead, and either a copycat (its name hides invisible characters to pass for a famous coin) or a coin CoinGecko has no record of the wallet buying.
+                </Rule>
+                <Rule term="Alive" stamp="text-alive">
+                  Trading, with enough liquidity to sell. Coroner leaves it alone.
+                </Rule>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Does and doesn't */}
+      <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
+        <p className="label">The honest version</p>
+        <div className="mt-6 grid gap-10 sm:grid-cols-2">
+          <div>
+            <h3 className="font-display text-[26px]">What Coroner does</h3>
+            <ul className="mt-4 space-y-4">
+              <Claim title="Reads only public data.">Your address, CoinGecko&apos;s market data and Solana itself. No sign-up, no email.</Claim>
+              <Claim title="Buries only what you tick.">Each burial burns the leftover coins and closes the account. Nothing else is touched.</Claim>
+              <Claim title="Asks before every transaction.">Your wallet shows each one first. You can say no at any step.</Claim>
+              <Claim title="Shows its work.">Every number on a certificate links to the CoinGecko call behind it, with the time it was fetched.</Claim>
+            </ul>
+          </div>
+          <div>
+            <h3 className="font-display text-[26px]">What it doesn&apos;t</h3>
+            <ul className="mt-4 space-y-4">
+              <Claim title="Hold your coins or SOL.">Nothing passes through Coroner. The deposit goes straight from the closed account to you.</Claim>
+              <Claim title="Charge a fee.">The only cost is Solana&apos;s network fee, about 0.00001 SOL per transaction, paid from the SOL you get back.</Claim>
+              <Claim title="Bring a coin back.">Burning is permanent. A coin that revives after burial is gone from your wallet for good.</Claim>
+              <Claim title="Know every purchase.">
+                What you paid comes from CoinGecko&apos;s wallet data. Coins bought where CoinGecko can&apos;t see show &quot;unknown&quot;, never a guess.
+              </Claim>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Rule({ term, stamp, children }: { term: string; stamp: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[6.5rem_1fr] items-start gap-3 px-5 py-4">
+      <dt>
+        <span className={`stamp text-[12px] ${stamp}`}>{term}</span>
+      </dt>
+      <dd className="text-[14.5px] leading-relaxed">{children}</dd>
     </div>
+  );
+}
+
+function Claim({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <li className="border-l-2 border-rule-strong pl-4">
+      <p className="text-[15.5px] font-bold">{title}</p>
+      <p className="mt-0.5 text-[15px] leading-relaxed text-ink-soft">{children}</p>
+    </li>
   );
 }

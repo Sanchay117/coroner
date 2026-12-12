@@ -74,6 +74,25 @@ function closeBlocker(info: ParsedAccount["account"]["data"]["parsed"]["info"], 
   return null;
 }
 
+function toTokenAccount(a: ParsedAccount, program: TokenAccount["program"], owner: string): TokenAccount | null {
+  const p = a.account.data.parsed;
+  if (p?.type !== "account") return null;
+  const info = p.info;
+  const amt = info.tokenAmount;
+  return {
+    account: a.pubkey,
+    mint: info.mint,
+    program,
+    amountRaw: amt.amount,
+    decimals: amt.decimals,
+    uiAmount: Number(amt.uiAmountString),
+    lamports: a.account.lamports,
+    frozen: info.state === "frozen",
+    isNative: info.isNative || info.mint === NATIVE_MINT,
+    closeBlocker: closeBlocker(info, owner),
+  };
+}
+
 export async function getTokenAccounts(owner: string): Promise<{ accounts: TokenAccount[]; receipt: Receipt }> {
   const fetchedAt = new Date().toISOString();
   const [classic, t22] = await Promise.all(
@@ -87,26 +106,33 @@ export async function getTokenAccounts(owner: string): Promise<{ accounts: Token
     [t22.value, "token-2022"],
   ] as const) {
     for (const a of list) {
-      const p = a.account.data.parsed;
-      if (p?.type !== "account") continue;
-      const info = p.info;
-      const amt = info.tokenAmount;
-      accounts.push({
-        account: a.pubkey,
-        mint: info.mint,
-        program,
-        amountRaw: amt.amount,
-        decimals: amt.decimals,
-        uiAmount: Number(amt.uiAmountString),
-        lamports: a.account.lamports,
-        frozen: info.state === "frozen",
-        isNative: info.isNative || info.mint === NATIVE_MINT,
-        closeBlocker: closeBlocker(info, owner),
-      });
+      const t = toTokenAccount(a, program, owner);
+      if (t) accounts.push(t);
     }
   }
   return {
     accounts,
     receipt: { endpoint: "getTokenAccountsByOwner (Token and Token-2022 programs)", fetchedAt, source: "Solana RPC" },
   };
+}
+
+/** The wallet's accounts for one coin (usually one), for the holder line on a certificate. */
+export async function getTokenAccountsForMint(owner: string, mint: string): Promise<TokenAccount[]> {
+  const r = await rpc<{ value: ParsedAccount[] }>("getTokenAccountsByOwner", [owner, { mint }, { encoding: "jsonParsed", commitment: "confirmed" }]);
+  return r.value
+    .map((a) => toTokenAccount(a, a.account.data.program === "spl-token-2022" ? "token-2022" : "token", owner))
+    .filter((t): t is TokenAccount => t !== null);
+}
+
+export interface SignatureInfo {
+  signature: string;
+  blockTime: number | null;
+  err: unknown;
+  memo: string | null;
+  slot: number;
+}
+
+/** Recent transactions that mention an address, newest first (memo text included). */
+export async function getSignatures(address: string, limit = 200): Promise<SignatureInfo[]> {
+  return rpc<SignatureInfo[]>("getSignaturesForAddress", [address, { limit, commitment: "confirmed" }]);
 }

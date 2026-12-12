@@ -4,12 +4,9 @@
 
 import { createBurnCheckedInstruction, createCloseAccountInstruction, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { ComputeBudgetProgram, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
+import { memoText, REGISTRY } from "./registry";
 
-/**
- * A read-only marker added to every burial. It owns nothing and signs nothing; it only lets anyone
- * list Coroner burials from Solana itself (getSignaturesForAddress), the way Solana Pay references work.
- */
-export const REGISTRY = "CoronerCemetery1111111111111111111111111111";
+export { memoText, REGISTRY };
 export const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 
 export interface BuryItem {
@@ -49,10 +46,6 @@ function memo(owner: PublicKey, text: string): TransactionInstruction {
     keys: [{ pubkey: owner, isSigner: true, isWritable: false }],
     data: new TextEncoder().encode(text) as unknown as Buffer,
   });
-}
-
-export function memoText(n: number): string {
-  return `Coroner buried ${n} dead token account${n === 1 ? "" : "s"}`;
 }
 
 function assemble(owner: PublicKey, items: BuryItem[], blockhash: string, memoCount: number): Transaction {

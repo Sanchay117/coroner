@@ -1,26 +1,321 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Coroner's world is a coroner's paperwork: pale registry-form paper, green-black registry ink,
+   manila toe tags, and the violet ink of an office rubber stamp. */
+@theme {
+  --color-paper: #edf0e8;
+  --color-paper-deep: #e1e6da;
+  --color-sheet: #f8f9f3;
+  --color-rule: #c4cebf;
+  --color-rule-strong: #9dab99;
+  --color-ink: #17211c;
+  --color-ink-soft: #48554e;
+  --color-ink-faint: #75827a;
+  --color-manila: #ecd8a8;
+  --color-manila-deep: #c4a462;
+  --color-stamp: #5a3da5;
+  --color-stamp-deep: #452c86;
+  --color-stamp-soft: #e4dcf3;
+  --color-alive: #2d6a41;
+  --color-alive-soft: #d8e8d9;
+  --color-dying: #985910;
+  --color-dying-soft: #f1e2c9;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-gloock), "Times New Roman", serif;
+  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+  --font-mono: var(--font-courier-prime), "Courier New", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* Paper fibre: a fixed, faint grain so the ground reads as paper, not a screen. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .13 0 0 0 0 .11 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background: var(--color-stamp-soft);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-stamp);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Small caps labels, as printed on a form. */
+  .label {
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-ink-faint);
+  }
+
+  /* Entries typed onto the form. */
+  .typed {
+    font-family: var(--font-mono);
+    color: var(--color-ink);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0 1.15rem;
+    border-radius: 4px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition:
+      transform 0.12s var(--ease-out),
+      background-color 0.15s,
+      box-shadow 0.15s;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .btn-stamp {
+    background: var(--color-stamp);
+    color: var(--color-sheet);
+    box-shadow: 0 1px 0 var(--color-stamp-deep), 0 6px 16px -8px rgb(69 44 134 / 0.6);
+  }
+  .btn-stamp:hover:not(:disabled) {
+    background: var(--color-stamp-deep);
+  }
+  .btn-ink {
+    background: var(--color-ink);
+    color: var(--color-sheet);
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: #26332c;
+  }
+  .btn-line {
+    background: transparent;
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+  }
+  .btn-line:hover:not(:disabled) {
+    background: var(--color-sheet);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 0.95rem;
+    border-radius: 4px;
+    background: var(--color-sheet);
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 16px;
+    color: var(--color-ink);
+  }
+  .field::placeholder {
+    color: var(--color-ink-faint);
+  }
+  .field:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--color-stamp);
+  }
+
+  /* The certificate sheet: a ruled form inside a security-paper frame. */
+  .sheet {
+    position: relative;
+    background: var(--color-sheet);
+    border-radius: 3px;
+    padding: 7px;
+    box-shadow:
+      0 1px 2px rgb(23 33 28 / 0.08),
+      0 18px 40px -22px rgb(23 33 28 / 0.35);
+  }
+  .sheet-frame {
+    position: relative;
+    border: 1px solid var(--color-rule-strong);
+    padding: 6px;
+    background: repeating-linear-gradient(-45deg, transparent 0 3px, rgb(23 33 28 / 0.05) 3px 4px);
+  }
+  .sheet-body {
+    position: relative;
+    background: var(--color-sheet);
+    border: 1px solid var(--color-rule);
+  }
+  .row {
+    border-bottom: 1px solid var(--color-rule);
+  }
+
+  /* A manila toe tag: notched at the eyelet end, with a reinforced hole. */
+  .tag {
+    position: relative;
+    background: var(--color-manila);
+    color: var(--color-ink);
+    clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 22px), 0 22px);
+    padding: 14px 14px 14px 44px;
+    transition: transform 0.18s var(--ease-out);
+  }
+  .tag::before {
+    content: "";
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    width: 15px;
+    height: 15px;
+    margin-top: -7.5px;
+    border-radius: 50%;
+    background: var(--color-paper);
+    box-shadow:
+      0 0 0 3px var(--color-manila-deep),
+      inset 0 1px 2px rgb(23 33 28 / 0.35);
+  }
+  .tag-dim {
+    filter: saturate(0.45);
+    opacity: 0.8;
+  }
+
+  /* The rubber stamp: double rule, violet ink, a little uneven. */
+  .stamp {
+    display: inline-block;
+    padding: 0.28em 0.6em 0.22em;
+    border: 3px solid currentColor;
+    outline: 1.5px solid currentColor;
+    outline-offset: 2px;
+    border-radius: 3px;
+    color: var(--color-stamp);
+    font-family: var(--font-sans);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    line-height: 1;
+    mix-blend-mode: multiply;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+  .stamp-slam {
+    animation: stamp 0.64s linear backwards;
+  }
+
+  .link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--color-rule-strong);
+  }
+  .link:hover {
+    text-decoration-color: var(--color-ink);
+  }
+
+  /* Things arrive the way paper does: already there, settling into place. */
+  .settle {
+    animation: settle 0.7s var(--ease-out) backwards;
+  }
+
+  .trace-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: trace 1.6s var(--ease-out) 0.25s forwards;
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-paper-deep) 0%, var(--color-sheet) 50%, var(--color-paper-deep) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+    border-radius: 3px;
+  }
+}
+
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    scale: 1.22;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  37.5% {
+    opacity: 1;
+    scale: 1;
+    animation-timing-function: ease-out;
+  }
+  48% {
+    scale: 0.985;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0.45;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes shake {
+  20% {
+    transform: translate(-2px, 0);
+  }
+  40% {
+    transform: translate(2px, 0);
+  }
+  60% {
+    transform: translate(0, -1px);
+  }
+  80% {
+    transform: translate(0, 1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .trace-draw {
+    stroke-dashoffset: 0;
+  }
 }
