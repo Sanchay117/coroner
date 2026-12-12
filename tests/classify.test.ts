@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildHolding, classify, cleanName, fmtPrice, isImpostor, sellable, shownName, shownSymbol, summarize } from "../lib/classify";
+import {
+  buildHolding,
+  classify,
+  cleanName,
+  deadOnlyByTradeAge,
+  fmtPrice,
+  isImpostor,
+  lookalikeOf,
+  sellable,
+  shownName,
+  shownSymbol,
+  summarize,
+} from "../lib/classify";
 import type { TokenAccount, TokenMarket, TokenTrades } from "../lib/types";
 
 const NOW = Date.parse("2026-12-12T00:00:00Z");
@@ -81,6 +93,34 @@ describe("classify", () => {
     expect(cleanName(`URMOM${HANGUL_FILLER}`)).toBe("URMOM");
     expect(isImpostor(market({ name: `zero${String.fromCodePoint(0x200b)}width` }))).toBe(true);
     expect(classify(acct(), fake, bought, true, NOW).status).toBe("spam");
+  });
+
+  const TOP = [
+    { id: "official-trump", name: "Official Trump", symbol: "trump" },
+    { id: "usd-coin", name: "USDC", symbol: "usdc" },
+  ];
+  it("spots a coin CoinGecko doesn't list that uses a top Solana coin's symbol", () => {
+    expect(lookalikeOf(market({ symbol: "TRUMP", coinId: null }), TOP)?.id).toBe("official-trump");
+    expect(lookalikeOf(market({ symbol: "$usdc", coinId: null }), TOP)?.id).toBe("usd-coin");
+    // Listed on CoinGecko: the real coin, or a different listed coin, is never a copycat.
+    expect(lookalikeOf(market({ symbol: "TRUMP", coinId: "official-trump" }), TOP)).toBeNull();
+    expect(lookalikeOf(market({ symbol: "MEWJACK", coinId: null }), TOP)).toBeNull();
+  });
+  it("buries a dead copycat as spam, but never one that still trades", () => {
+    const lookalike = TOP[0];
+    expect(classify(acct(), market({ symbol: "TRUMP", lookalike, lastTradeAt: daysAgo(60) }), bought, true, NOW).status).toBe("spam");
+    const dying = classify(acct(), market({ symbol: "TRUMP", lookalike, liquidityUsd: 2000 }), bought, true, NOW);
+    expect(dying.status).toBe("dying");
+    expect(dying.reason).toContain("copycat");
+    const alive = classify(acct(), market({ symbol: "TRUMP", lookalike }), bought, true, NOW);
+    expect(alive.status).toBe("alive");
+    expect(alive.reason).toContain("Official Trump");
+  });
+  it("checks every pool only for coins dead by trade age alone", () => {
+    expect(deadOnlyByTradeAge(market({ lastTradeAt: daysAgo(40), liquidityUsd: 14_291 }), NOW)).toBe(true);
+    expect(deadOnlyByTradeAge(market({ lastTradeAt: daysAgo(40), liquidityUsd: 40 }), NOW)).toBe(false); // dead by liquidity anyway
+    expect(deadOnlyByTradeAge(market({ lastTradeAt: daysAgo(10) }), NOW)).toBe(false);
+    expect(deadOnlyByTradeAge(market({ lastTradeAt: null }), NOW)).toBe(false);
   });
 });
 

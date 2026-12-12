@@ -2,7 +2,7 @@
 
 import { BASE_MINTS } from "./base-mints";
 import { cgGet, cgMode, num, type Fetched } from "./cg";
-import { TRADE_HISTORY_LIMIT, type LaunchpadInfo, type Receipt, type TokenMarket, type TokenTrades } from "./types";
+import { TRADE_HISTORY_LIMIT, type LaunchpadInfo, type Receipt, type TokenMarket, type TokenTrades, type TopCoin } from "./types";
 
 const NET = "solana";
 
@@ -12,6 +12,7 @@ interface TokenAttrs {
   address: string;
   name: string | null;
   symbol: string | null;
+  coingecko_coin_id?: string | null;
   image_url: string | null;
   price_usd: string | null;
   total_reserve_in_usd: string | null;
@@ -56,7 +57,32 @@ export function toMarket(a: TokenAttrs, topPoolId?: string): TokenMarket {
     lastTradeAt: unixToIso(a.last_trade_timestamp),
     launchpad: toLaunchpad(a.launchpad_details),
     topPool: topPoolId ? topPoolId.replace(/^solana_/, "") : null,
+    coinId: a.coingecko_coin_id ?? null,
   };
+}
+
+// ---- Solana's top coins, to spot copycats -----------------------------------------------------------
+
+/** How many of Solana's top coins by market cap a copycat is checked against. */
+export const TOP_COINS = 100;
+
+interface MarketsRow {
+  id: string;
+  name: string;
+  symbol: string;
+}
+
+/**
+ * Solana's top coins by market cap on CoinGecko (its "Solana Ecosystem" category). A token CoinGecko
+ * doesn't list that uses one of their symbols is a copycat. Not on the public API, so null without a key.
+ */
+export async function getTopSolanaCoins(): Promise<Fetched<TopCoin[]> | null> {
+  const r = await cgGet<MarketsRow[]>(
+    `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=${TOP_COINS}&page=1`,
+    { ttl: 24 * 3600 },
+  );
+  if (!r) return null;
+  return { receipt: r.receipt, data: (r.data ?? []).map((c) => ({ id: c.id, name: c.name, symbol: c.symbol })) };
 }
 
 /**
@@ -358,13 +384,35 @@ export interface PoolSummary {
   createdAt: string | null;
   reserveUsd: number | null;
   volume24hUsd: number | null;
+  /** The last trade in this pool. */
+  lastTradeAt: string | null;
 }
 
 interface PoolsResponse {
   data: {
-    attributes: { address: string; name: string; pool_created_at: string | null; reserve_in_usd: string | null; volume_usd?: { h24?: string | null } };
+    attributes: {
+      address: string;
+      name: string;
+      pool_created_at: string | null;
+      reserve_in_usd: string | null;
+      volume_usd?: { h24?: string | null };
+      last_trade_timestamp?: string | number | null;
+    };
     relationships?: { dex?: { data?: { id: string } } };
   }[];
+}
+
+/**
+ * The latest trade in any of a token's pools. CoinGecko's token-level last trade (and price) follow a
+ * single "top pool", which can be a dead side pool while the coin still trades elsewhere: deltaV's top
+ * pool last traded on 26 Aug 2025, its bonding curve on 3 Dec 2026.
+ */
+export function latestPoolTrade(pools: PoolSummary[]): string | null {
+  let best: string | null = null;
+  for (const p of pools) {
+    if (p.lastTradeAt && (!best || Date.parse(p.lastTradeAt) > Date.parse(best))) best = p.lastTradeAt;
+  }
+  return best;
 }
 
 export async function getTokenPools(mint: string): Promise<Fetched<PoolSummary[]> | null> {
@@ -379,6 +427,7 @@ export async function getTokenPools(mint: string): Promise<Fetched<PoolSummary[]
       createdAt: p.attributes.pool_created_at,
       reserveUsd: num(p.attributes.reserve_in_usd),
       volume24hUsd: num(p.attributes.volume_usd?.h24),
+      lastTradeAt: unixToIso(p.attributes.last_trade_timestamp),
     })),
   };
 }

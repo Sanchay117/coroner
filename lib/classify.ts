@@ -1,7 +1,7 @@
 // Decides, in plain rules a judge can read, whether each token is alive, dying, dead or spam.
 
 import { BASE_MINTS } from "./base-mints";
-import type { Holding, Status, Summary, TokenAccount, TokenMarket, TokenTrades } from "./types";
+import type { Holding, Status, Summary, TokenAccount, TokenMarket, TokenTrades, TopCoin } from "./types";
 import { BURYABLE } from "./types";
 
 /** The thresholds behind every verdict. Shown on the site so nobody has to guess. */
@@ -78,9 +78,51 @@ export function hasInvisible(s: string | null | undefined): boolean {
   return Array.from(s ?? "").some(invisible);
 }
 
-/** Copycat tokens pad a famous name with invisible characters so it looks identical in a wallet. */
+/** Symbols compared the way a wallet shows them: invisible characters, a leading $ and case ignored. */
+export function symbolKey(s: string | null | undefined): string {
+  return cleanName(s).replace(/^\$/, "").toLowerCase();
+}
+
+/**
+ * The top Solana coin a token passes for: CoinGecko doesn't list the token as any coin, yet one of
+ * Solana's top coins there has the same symbol. A fake "OFFICIAL TRUMP" has no CoinGecko id; the real
+ * one is "official-trump". Null when it imitates none.
+ */
+export function lookalikeOf(m: TokenMarket, top: TopCoin[]): TopCoin | null {
+  if (m.coinId) return null;
+  const key = symbolKey(m.symbol);
+  if (key.length < 2) return null;
+  return top.find((c) => symbolKey(c.symbol) === key) ?? null;
+}
+
+/** How a copycat passes for another coin, in words; null if the token isn't a copycat. */
+export function copycatNote(m: TokenMarket | null): string | null {
+  if (!m) return null;
+  if (m.lookalike) {
+    return `it uses the symbol of ${m.lookalike.name} (${m.lookalike.symbol.toUpperCase()}), one of Solana's top coins, but CoinGecko doesn't list it as that coin`;
+  }
+  if (hasInvisible(m.name) || hasInvisible(m.symbol)) {
+    return `its name hides an invisible character so it passes for ${shownSymbol(m.symbol) || "a real token"}`;
+  }
+  return null;
+}
+
+/**
+ * Copycats pad a famous name with invisible characters so it looks identical in a wallet, or simply
+ * reuse a top coin's symbol.
+ */
 export function isImpostor(m: TokenMarket | null): boolean {
-  return Boolean(m && (hasInvisible(m.name) || hasInvisible(m.symbol)));
+  return copycatNote(m) !== null;
+}
+
+/**
+ * True when a coin would be called dead only because its last trade on record is old, not because its
+ * liquidity is gone. CoinGecko's last trade follows one pool, so these coins get every pool checked.
+ */
+export function deadOnlyByTradeAge(m: TokenMarket, now = Date.now()): boolean {
+  if (!m.lastTradeAt) return false;
+  if ((now - Date.parse(m.lastTradeAt)) / DAY < RULES.deadDays) return false;
+  return !(m.liquidityUsd !== null && m.liquidityUsd < RULES.deadLiquidityUsd);
 }
 
 export function cleanName(s: string | null | undefined): string {
@@ -143,16 +185,18 @@ export function classify(a: TokenAccount, m: TokenMarket | null, t: TokenTrades 
     }
   }
 
-  const copycat = isImpostor(m);
-  if (copycat && (v.status === "dead" || v.status === "dying")) {
-    return { status: "spam", reason: `A copycat: its name hides an invisible character so it passes for ${shownSymbol(m?.symbol) || "a real token"}. ${v.reason}` };
+  // A dead copycat is spam. One that still trades keeps its status and gets a warning: Coroner never
+  // buries a coin someone could still sell.
+  const copycat = copycatNote(m);
+  if (copycat && v.status === "dead") {
+    return { status: "spam", reason: `A copycat: ${copycat}. ${v.reason}` };
   }
   const neverBought = t ? t.buyCount === 0 : historyRead;
   if (v.status === "dead" && neverBought) {
     return { status: "spam", reason: `CoinGecko has no record of this wallet buying it. ${v.reason}` };
   }
-  if (copycat && v.status === "alive") {
-    return { status: "alive", reason: `Still trading, but its name hides an invisible character, a trick copycats use. ${v.reason}` };
+  if (copycat) {
+    return { status: v.status, reason: `${v.reason} Careful: a copycat, ${copycat}.` };
   }
   return v;
 }

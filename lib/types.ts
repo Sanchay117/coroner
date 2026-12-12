@@ -31,9 +31,28 @@ export interface TokenMarket {
   priceUsd: number | null;
   liquidityUsd: number | null;
   volume24hUsd: number | null;
+  /**
+   * The last trade. CoinGecko's figure follows the token's top pool; when that alone would make the
+   * coin dead, Coroner checks every pool and keeps the latest trade (lastTradeFromPools).
+   */
   lastTradeAt: string | null;
+  lastTradeFromPools?: boolean;
   launchpad: LaunchpadInfo | null;
   topPool: string | null;
+  /** CoinGecko's id for the coin (such as "official-trump") when it lists the token, else null. */
+  coinId?: string | null;
+  /**
+   * The top Solana coin this token borrows its symbol from without being it: CoinGecko doesn't list the
+   * token, but one of Solana's top coins there has the same symbol. A copycat.
+   */
+  lookalike?: TopCoin | null;
+}
+
+/** One of Solana's top coins by market cap on CoinGecko. */
+export interface TopCoin {
+  id: string;
+  name: string;
+  symbol: string;
 }
 
 export interface LaunchpadInfo {
@@ -64,7 +83,7 @@ export type Status =
   | "alive" // trading normally
   | "dying" // thin liquidity or going quiet; sell while you can
   | "dead" // no trades for a month or no liquidity left
-  | "spam" // dead, and CoinGecko has no record of the wallet buying it
+  | "spam" // dead, and a copycat or a coin CoinGecko has no record of the wallet buying
   | "empty" // balance is zero, the account only holds rent
   | "frozen" // the creator froze the account: nothing can move it
   | "nft"; // decimals 0: collectibles are out of scope
@@ -83,7 +102,10 @@ export interface Holding extends TokenAccount {
    * another way (an airdrop, a transfer) have no known cost, so the real result leaves them out.
    */
   boughtSellableUsd: number;
-  /** True if the name or symbol hides invisible characters, a trick copycat tokens use. */
+  /**
+   * True for a copycat: its name or symbol hides invisible characters, or it borrows the symbol of one
+   * of Solana's top coins without being that coin.
+   */
   impostor: boolean;
   /** What the wallet paid for the tokens it still holds (average cost), if known. */
   costHeldUsd: number | null;
@@ -141,6 +163,11 @@ export interface Autopsy {
   holdings: Holding[];
   /** Coins left out because CoinGecko didn't answer for them (never treated as dead). */
   unchecked: number;
+  /**
+   * Coins whose top pool had stopped trading for a month, so every pool was read: how many, how many of
+   * them still trade in another pool, and how many couldn't be read (never offered for burial).
+   */
+  poolChecks?: { checked: number; revived: number; unconfirmed: number };
   /** False when anything was left out or didn't load, so the site re-checks soon instead of keeping it. */
   complete: boolean;
   receipts: Record<string, Receipt>;
