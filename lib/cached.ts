@@ -12,6 +12,7 @@ const WEEK = 604_800;
 import { cacheLife } from "next/cache";
 import { autopsy } from "./autopsy";
 import { certificateFor } from "./certificate";
+import { emptiedLamports, getTransactionBalances } from "./solana";
 
 /** For the sample wallets only: a visitor's own wallet is always examined fresh (it may have just buried coins). */
 export async function cachedSampleAutopsy(address: string) {
@@ -23,6 +24,18 @@ export async function cachedSampleAutopsy(address: string) {
     cacheLife("seconds");
   }
   return a;
+}
+
+/** The deposits one burial returned. A confirmed transaction never changes, so the answer is kept for good. */
+export async function cachedBurialDeposits(signature: string) {
+  "use cache: remote";
+  const lamports = emptiedLamports(await getTransactionBalances(signature));
+  if (lamports === null) {
+    cacheLife("seconds"); // not found yet (just landed) or failed: look again soon
+  } else {
+    cacheLife("max");
+  }
+  return lamports;
 }
 
 /** Certificates describe coins that have stopped trading, so an hour between refreshes is plenty. */

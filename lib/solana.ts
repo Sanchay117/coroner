@@ -136,3 +136,26 @@ export interface SignatureInfo {
 export async function getSignatures(address: string, limit = 200): Promise<SignatureInfo[]> {
   return rpc<SignatureInfo[]>("getSignaturesForAddress", [address, { limit, commitment: "confirmed" }]);
 }
+
+interface TxBalances {
+  meta: { err: unknown; preBalances: number[]; postBalances: number[] } | null;
+}
+
+/**
+ * Lamports held by the accounts a transaction emptied: for a burial, exactly the deposits it
+ * returned. The fee payer (index 0) is skipped. Deposits differ by account age since Solana began
+ * cutting rent in September 2026, so this is read from the transaction, never estimated.
+ */
+export function emptiedLamports(tx: TxBalances | null): number | null {
+  if (!tx?.meta || tx.meta.err) return null;
+  const { preBalances: pre, postBalances: post } = tx.meta;
+  let sum = 0;
+  for (let i = 1; i < pre.length; i++) {
+    if (pre[i] > 0 && post[i] === 0) sum += pre[i];
+  }
+  return sum;
+}
+
+export async function getTransactionBalances(signature: string): Promise<TxBalances | null> {
+  return rpc<TxBalances | null>("getTransaction", [signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" }]);
+}

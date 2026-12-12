@@ -32,7 +32,7 @@ async function Showcase() {
 const FACTS = [
   {
     figure: "11,564,909",
-    text: "coins listed on GeckoTerminal died in 2025, by CoinGecko's count. Most of them are still sitting in someone's wallet.",
+    text: "coins listed on GeckoTerminal died in 2025, by CoinGecko's count. Anyone who held one when it died still has it in their wallet.",
     source: "CoinGecko Research",
     href: "https://www.coingecko.com/research/publications/how-many-cryptocurrencies-failed",
   },
@@ -44,9 +44,9 @@ const FACTS = [
   },
   {
     figure: "0.00204 SOL",
-    text: "is held as a deposit by every token account in your wallet, dead coin or not. Closing the account gives it back to you.",
-    source: "Solana docs",
-    href: "https://solana.com/docs/core/accounts",
+    text: "sits as a refundable deposit in every token account opened before September 2026, dead coin or not. Newer ones hold less, since Solana began cutting rent. Closing an account gives its deposit back in full.",
+    source: "Solana Foundation",
+    href: "https://solana.com/upgrades/reduced-rent",
   },
 ];
 
@@ -115,7 +115,7 @@ export default function Home() {
           <li>
             <p className="font-mono text-[13px] text-ink-faint">3. The burial</p>
             <p className="mt-2 text-[16px] leading-relaxed">
-              Tick the dead coins and approve once in your wallet. Coroner burns what is left of each and closes its account, and the 0.00204 SOL deposit in each comes back to you.
+              Tick the dead coins and approve once in your wallet. Coroner burns what is left of each and closes its account, and the SOL deposit each account holds comes back to you.
             </p>
           </li>
         </ol>

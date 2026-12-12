@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { cachedBurialDeposits } from "@/lib/cached";
 import { fmtSol } from "@/lib/classify";
 import { countFromMemo, REGISTRY } from "@/lib/registry";
 import { getSignatures } from "@/lib/solana";
@@ -11,8 +12,20 @@ export const metadata: Metadata = {
   description: "Every coin buried with Coroner, read live from Solana.",
 };
 
-/** Rent held by a standard token account (165 bytes). Token-2022 accounts with extensions hold a little more. */
-const TOKEN_ACCOUNT_RENT = 2_039_280;
+/** Runs `fn` over `items`, a few at a time, to stay gentle with a public RPC. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i]);
+      }
+    }),
+  );
+  return out;
+}
 
 export default function CemeteryPage() {
   return (
@@ -59,6 +72,10 @@ async function Register() {
     .filter((b): b is typeof b & { count: number } => b.count !== null);
 
   const coins = burials.reduce((s, b) => s + b.count, 0);
+  // Exact deposits, read from each transaction (they differ by account age since Solana cut rent).
+  const deposits = await mapLimit(burials, 4, (b) => cachedBurialDeposits(b.signature).catch(() => null));
+  const returned = deposits.reduce<number>((s, d) => s + (d ?? 0), 0);
+  const unread = deposits.filter((d) => d === null).length;
 
   if (burials.length === 0) {
     return (
@@ -84,7 +101,7 @@ async function Register() {
       <dl className="mt-10 grid gap-px overflow-hidden rounded-[3px] border border-rule bg-rule sm:grid-cols-3">
         <Stat term="Burials" value={burials.length.toLocaleString("en-US")} />
         <Stat term="Dead coins buried" value={coins.toLocaleString("en-US")} />
-        <Stat term="Deposits returned, about" value={`${fmtSol(coins * TOKEN_ACCOUNT_RENT)} SOL`} />
+        <Stat term={unread ? `Deposits returned (${unread} not read yet)` : "Deposits returned"} value={`${fmtSol(returned)} SOL`} />
       </dl>
       <div className="mt-8 overflow-x-auto">
         <table className="w-full min-w-[560px] text-left">
@@ -93,7 +110,7 @@ async function Register() {
               <th className="label py-2 pr-4 font-bold">Entry</th>
               <th className="label py-2 pr-4 font-bold">Buried (UTC)</th>
               <th className="label py-2 pr-4 text-right font-bold">Coins</th>
-              <th className="label py-2 pr-4 text-right font-bold">Deposits, about</th>
+              <th className="label py-2 pr-4 text-right font-bold">Deposits returned</th>
               <th className="label py-2 font-bold">Record</th>
             </tr>
           </thead>
@@ -103,7 +120,7 @@ async function Register() {
                 <td className="py-2.5 pr-4 text-ink-faint">{String(burials.length - i).padStart(4, "0")}</td>
                 <td className="py-2.5 pr-4">{b.blockTime ? new Date(b.blockTime * 1000).toISOString().slice(0, 16).replace("T", " ") : "pending"}</td>
                 <td className="py-2.5 pr-4 text-right">{b.count}</td>
-                <td className="py-2.5 pr-4 text-right">{fmtSol(b.count * TOKEN_ACCOUNT_RENT)} SOL</td>
+                <td className="py-2.5 pr-4 text-right">{deposits[i] === null ? "not read yet" : `${fmtSol(deposits[i])} SOL`}</td>
                 <td className="py-2.5">
                   <a className="link font-sans text-[13px]" href={`https://solscan.io/tx/${b.signature}`} target="_blank" rel="noreferrer">
                     {b.signature.slice(0, 8)}...
@@ -114,7 +131,10 @@ async function Register() {
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-[12.5px] text-ink-faint">Read with getSignaturesForAddress on the marker, newest first. Failed transactions are left out.</p>
+      <p className="mt-4 text-[12.5px] text-ink-faint">
+        Read with getSignaturesForAddress on the marker, newest first. Failed transactions are left out. Deposits are read from each transaction: the SOL held by the
+        accounts it closed.
+      </p>
     </>
   );
 }
