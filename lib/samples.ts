@@ -31,3 +31,14 @@ export const SAMPLES: Sample[] = [
  * then $1.33 of liquidity left. Dead by liquidity, so a stray trade can't bring it back to life.
  */
 export const SHOWCASE_MINTS: string[] = ["6wSeq7J1Ha8aCkNfyGyhD39dPVyRTHfjzD8fj898yFyy"];
+
+/**
+ * Real certificates the home page points to as examples of a cause. iCoin, held by "A wallet full of
+ * junk": opened on PumpSwap on 30 Oct 2026, and $130,392 of its liquidity came out in one transaction
+ * the next day. CoinGecko keeps liquidity events only from May 2026 and, on Solana, only for PumpSwap
+ * pools, so this cause is rare: 1 of 82 dead coins in the three samples (12 Dec 2026).
+ */
+export const EXAMPLE_CERTIFICATES = {
+  launchDayDump: "/c/6wSeq7J1Ha8aCkNfyGyhD39dPVyRTHfjzD8fj898yFyy",
+  liquidityPulled: "/c/FaNJaR3ksWSaxJJ92B5MEkQC5HrtuiQWCa8c1uTTFvYm?w=2jAuqCJn9xPpSrmCy27Wm3S2zrjPVKddHimB7jFiUbn7",
+};

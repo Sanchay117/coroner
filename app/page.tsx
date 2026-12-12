@@ -5,7 +5,7 @@ import { DataByCoinGecko } from "@/components/site-chrome";
 import { WalletForm } from "@/components/wallet-form";
 import { cachedCertificate } from "@/lib/cached";
 import { RULES } from "@/lib/classify";
-import { SAMPLES, SHOWCASE_MINTS } from "@/lib/samples";
+import { EXAMPLE_CERTIFICATES, SAMPLES, SHOWCASE_MINTS } from "@/lib/samples";
 import Link from "next/link";
 
 async function Showcase() {
@@ -112,7 +112,15 @@ export default function Home() {
           <li>
             <p className="font-mono text-[13px] text-ink-faint">2. The certificates</p>
             <p className="mt-2 text-[16px] leading-relaxed">
-              Each dead coin gets a certificate: born, peaked, died, and the chain of causes, from a launch-day dump to liquidity pulled in one transaction. Every line links to the call it came from.
+              Each dead coin gets a certificate: born, peaked, died, and the chain of causes, from{" "}
+              <Link href={EXAMPLE_CERTIFICATES.launchDayDump} prefetch={false} className="link">
+                a launch-day dump
+              </Link>{" "}
+              to{" "}
+              <Link href={EXAMPLE_CERTIFICATES.liquidityPulled} prefetch={false} className="link">
+                liquidity pulled in one transaction
+              </Link>
+              . Every line links to the call it came from.
             </p>
           </li>
           <li>
