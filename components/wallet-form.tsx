@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { Sample } from "@/lib/samples";
+import { LinkHint } from "./link-hint";
 
 const BASE58 = /[1-9A-HJ-NP-Za-km-z]{32,44}/;
 
@@ -83,8 +84,12 @@ export function WalletForm({ samples }: { samples: Sample[] }) {
           <ul className="flex flex-wrap gap-3">
             {samples.map((s) => (
               <li key={s.address}>
-                <Link href={`/w/${s.address}`} className="tag block w-[min(100%,300px)] origin-left hover:-rotate-2" prefetch={false}>
-                  <span className="block font-mono text-[15px] font-bold leading-tight">{s.label}</span>
+                {/* Prefetched, so the examination's loading page is already here when the tag is tapped. */}
+                <Link href={`/w/${s.address}`} className="tag block w-[min(100%,300px)] origin-left hover:-rotate-2">
+                  <span className="block font-mono text-[15px] font-bold leading-tight">
+                    {s.label}
+                    <LinkHint />
+                  </span>
                   <span className="mt-1 block text-[12.5px] leading-snug text-ink-soft">{s.note}</span>
                   <span className="mt-1.5 block font-mono text-[12px] text-ink-faint">
                     {s.address.slice(0, 6)}...{s.address.slice(-6)}
