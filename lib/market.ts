@@ -1,7 +1,7 @@
 // Typed wrappers around the CoinGecko onchain endpoints Coroner uses.
 
 import { BASE_MINTS } from "./base-mints";
-import { cgGet, cgMode, num, type Fetched } from "./cg";
+import { CgError, cgGet, cgMode, num, type Fetched } from "./cg";
 import { TRADE_HISTORY_LIMIT, type LaunchpadInfo, type Receipt, type TokenMarket, type TokenTrades, type TopCoin } from "./types";
 
 const NET = "solana";
@@ -468,9 +468,17 @@ interface LiquidityResponse {
 
 /** Liquidity adds and removes for a pool (Analyst plan; history from May 2026). */
 export async function getLiquidityEvents(pool: string): Promise<Fetched<LiquidityEvent[]> | null> {
-  const r = await cgGet<LiquidityResponse>(`/onchain/networks/${NET}/pools/${pool}/liquidity_events?per_page=100`, {
+  // 50 is CoinGecko's most per page: per_page=100 drew a 400 for every pool it tracks, so no
+  // certificate could ever name "Liquidity pulled".
+  const r = await cgGet<LiquidityResponse>(`/onchain/networks/${NET}/pools/${pool}/liquidity_events?per_page=50`, {
     ttl: 6 * 3600,
     proOnly: true,
+  }).catch((e: unknown) => {
+    // CoinGecko keeps these only for some exchanges: on Solana, PumpSwap pools, but not pump.fun's
+    // launchpad, Raydium, Orca or Meteora (82 dead coins checked, 12 Dec 2026). "Not tracked" is an
+    // answer, not a failure, so it must not leave the certificate incomplete (and refetched on every view).
+    if (e instanceof CgError && e.status === 400 && /not tracked/i.test(e.message)) return null;
+    throw e;
   });
   if (!r) return null;
   return {
