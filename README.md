@@ -4,7 +4,7 @@
 
 Try it, no sign-up: [coroner-six.vercel.app](https://coroner-six.vercel.app) · Video: coming · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
 
-On 12 December 2026 we examined 12 Solana traders who had bought one of that day's trending coins. Between them they still held 877 coins, and 613 of those (70%) were dead: no trade in 30 days, or under $100 of liquidity left ([data and method](data/)). Their wallets show these coins as "$0.00" and say nothing else.
+On 12 December 2026, a Solana trader bought one of that day's trending coins. Their wallet still held 75 coins, and 59 of them were dead: no trade in 30 days, or under $100 of liquidity left. The wallet shows each one as "$0.00" and says nothing else. Across 92 traders who bought a trending coin that day, 617 of the 1,649 coins they held were dead ([data and method](data/)).
 
 CoinGecko found 73.3% of pump.fun wallets in profit in April 2026, and notes that unsold coins which went to zero are left out ([source](https://www.coingecko.com/research/publications/pump-fun-traders-are-making-a-comeback)). Coroner counts them.
 
@@ -14,12 +14,12 @@ CoinGecko found 73.3% of pump.fun wallets in profit in April 2026, and notes tha
 
 Coroner never holds your coins or SOL. It tests every transaction on Solana before you sign, and never offers a coin it couldn't check.
 
-**Proof:** for CoinGecko's own example wallet, the burial (87 accounts in 9 transactions) was built and simulated on mainnet: 9 of 9 succeed. Across the 12 traders, 2,130 accounts Coroner can close hold 3.17 SOL.
+**Proof:** for CoinGecko's own example wallet, the burial (87 accounts in 9 transactions) was built and simulated on mainnet: 9 of 9 succeed. Across the 92 traders, 3,680 accounts Coroner can close hold 5.95 SOL.
 
 ### For judges: try it in 60 seconds
 
 1. Open the live link. No sign-up, no wallet needed to look.
-2. Tap **A busy memecoin trader** under the wallet box: most of its coins are dead.
+2. Tap **A memecoin trader** under the wallet box: most of its coins are dead, and the real result sits next to the profit on coins it sold.
 3. Tap any dead coin's tag for its certificate, then tap a small receipt number to see the exact CoinGecko call and when it was made.
 4. To bury: connect a wallet that holds junk coins, tick them, press **Bury**, approve once.
 

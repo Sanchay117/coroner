@@ -1,4 +1,6 @@
 // Real mainnet wallets for people who don't want to paste their own. Labels describe, never accuse.
+// The first two bought a trending coin on 12 Dec 2026 and have trade histories CoinGecko can read in
+// full, so their pages show the real result (found by scripts/find-samples.ts, measured in data/).
 
 export interface Sample {
   address: string;
@@ -8,19 +10,19 @@ export interface Sample {
 
 export const SAMPLES: Sample[] = [
   {
-    address: "HZBmjtgG8MDownvB9wTLTRN2stjozUBwDaBUhUpybvrm",
-    label: "A busy memecoin trader",
-    note: "Bought one of Solana's trending coins on 12 Dec 2026. Holds about 260 coins.",
+    address: "8kWqeufQi2GBwDafy7ck2wCVa8Ynbi9oBAE1QsF4wQkg",
+    label: "A memecoin trader",
+    note: "Bought one of Solana's trending coins on 12 Dec 2026. Most of the coins it still holds are dead.",
   },
   {
-    address: "GoR7XyMDFeQ7qroca7ArLpw6axMUbnTxrruiMNs5BzEA",
-    label: "Another active trader",
-    note: "Also bought a trending coin on 12 Dec 2026. About 185 coins.",
+    address: "2jAuqCJn9xPpSrmCy27Wm3S2zrjPVKddHimB7jFiUbn7",
+    label: "A wallet full of junk",
+    note: "Also bought a trending coin on 12 Dec 2026. Most of its coins are dead, and CoinGecko has no record of it buying them.",
   },
   {
     address: "J3k4T9XHhhAGrZ64ukcya19FApC8jf8xaTWwYJfjTR4p",
     label: "CoinGecko's example wallet",
-    note: "The wallet in CoinGecko's API docs, full of copycat coins sent to it.",
+    note: "The wallet in CoinGecko's API docs. Most of its coins are dead, with no purchase on record.",
   },
 ];
 
