@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interval, writeCertificate, type Inputs } from "../lib/certificate";
+import { graduationText, interval, writeCertificate, type Inputs } from "../lib/certificate";
 import type { Candle } from "../lib/market";
 import type { Receipt, TokenMarket } from "../lib/types";
 
@@ -104,5 +104,19 @@ describe("interval", () => {
     expect(interval("2026-01-01T00:00:00Z", "2026-01-15T00:00:00Z")).toBe("14 days");
     expect(interval("2026-01-01T00:00:00Z", "2026-07-01T00:00:00Z")).toBe("6 months");
     expect(interval("2024-01-01T00:00:00Z", "2026-07-01T00:00:00Z")).toBe("2 years");
+  });
+});
+
+describe("graduationText", () => {
+  it("never shows a real but tiny figure as 0%", () => {
+    expect(graduationText(0.3)).toBe("under 1%");
+  });
+  it("treats 0 and missing as no figure", () => {
+    expect(graduationText(0)).toBeNull();
+    expect(graduationText(null)).toBeNull();
+  });
+  it("rounds, and never says 100% for a coin that didn't finish", () => {
+    expect(graduationText(36.6)).toBe("37%");
+    expect(graduationText(99.7)).toBe("99%");
   });
 });

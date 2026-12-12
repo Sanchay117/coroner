@@ -27,6 +27,16 @@ export interface Evidence {
 
 export type CauseCode = "honeypot" | "never_graduated" | "liquidity_pulled" | "dumped" | "faded" | "no_market" | "alive";
 
+/**
+ * How far along its launchpad's bonding curve a coin is, in words: "under 1%", "37%". Null when
+ * CoinGecko has no figure (it reports 0). Capped at 99% because the coin never finished.
+ */
+export function graduationText(pct: number | null): string | null {
+  if (pct === null || !Number.isFinite(pct) || pct <= 0) return null;
+  if (pct < 1) return "under 1%";
+  return `${Math.min(99, Math.round(pct))}%`;
+}
+
 /** One line of Part I: a condition, when it began, and how long before death that was. */
 export interface ChainLine {
   code: CauseCode | "stopped" | "drained";
@@ -271,15 +281,16 @@ function collectFindings(x: Inputs, candles: Candle[], busiest: Candle | null, b
   const lp = m.launchpad;
   if (lp && !lp.completed) {
     const where = dexName(x.pools?.data.find((p) => p.dex)?.dex ?? null) ?? "its launchpad";
-    // CoinGecko reports 0 when it has no progress figure, so only quote a real one.
-    const progress = lp.graduationPct !== null && lp.graduationPct > 0 ? Math.round(lp.graduationPct) : null;
+    // CoinGecko reports 0 when it has no progress figure, so only quote a real one. The figure is where
+    // the coin stands on the curve now, not its best moment.
+    const progress = graduationText(lp.graduationPct);
     out.push({
       code: "never_graduated",
       title: "Never graduated",
-      detail: `Stayed on the ${where} bonding curve and never raised enough to move to a real pool.${progress !== null ? ` It got ${progress}% of the way.` : ""}`,
-      line: `Never left the ${where} bonding curve${progress !== null ? ` (got ${progress}% of the way)` : ""}`,
+      detail: `Stayed on the ${where} bonding curve and never raised enough to move to a real pool.${progress ? ` CoinGecko puts it at ${progress} of the way.` : ""}`,
+      line: `Never left the ${where} bonding curve${progress ? ` (${progress} of the way to graduating)` : ""}`,
       onset: bornAt,
-      evidence: [{ text: `Launchpad status: not completed${progress !== null ? `, ${progress}% to graduation` : ""}`, receipt: x.marketReceipt }],
+      evidence: [{ text: `Launchpad status: not completed${progress ? `, ${progress} to graduation` : ""}`, receipt: x.marketReceipt }],
     });
   }
 
