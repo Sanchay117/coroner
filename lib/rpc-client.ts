@@ -1,16 +1,27 @@
 // Browser-side Solana calls, all through Coroner's /api/rpc proxy (which allows a short list of
 // read and send methods), so the page never needs an RPC key.
 
+const RETRIES = 4;
+const RATE_LIMITED = /rate.?limit|too many requests/i;
+
+/** One Solana call. A rate-limit reply (free RPC plans allow about 10 calls a second) is retried a few times. */
 export async function rpcCall<T>(method: string, params: unknown[]): Promise<T> {
-  const res = await fetch("/api/rpc", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-  });
-  const body = (await res.json().catch(() => null)) as { result?: T; error?: { message: string } } | null;
-  if (!body) throw new Error(`Solana RPC returned ${res.status}`);
-  if (body.error) throw new Error(body.error.message);
-  return body.result as T;
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch("/api/rpc", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    const body = (await res.json().catch(() => null)) as { result?: T; error?: { message: string } } | null;
+    const limited = res.status === 429 || RATE_LIMITED.test(body?.error?.message ?? "");
+    if (limited && attempt < RETRIES) {
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      continue;
+    }
+    if (!body) throw new Error(`Solana RPC returned ${res.status}`);
+    if (body.error) throw new Error(body.error.message);
+    return body.result as T;
+  }
 }
 
 export async function latestBlockhash(): Promise<{ blockhash: string; lastValidBlockHeight: number }> {
