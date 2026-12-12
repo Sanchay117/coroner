@@ -5,12 +5,13 @@ import { PublicKey } from "@solana/web3.js";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import { netReturnLamports, packBurials, type BuryItem } from "@/lib/bury";
-import { fmtDate, fmtSol, fmtUsd, shownName, shownSymbol } from "@/lib/classify";
+import { fmtDate, fmtSol, fmtUsd, RULES, shownName, shownSymbol } from "@/lib/classify";
 import { lossRecordCsv, lossRecordFilename } from "@/lib/csv";
 import { SAMPLES } from "@/lib/samples";
 import { TRADE_HISTORY_LIMIT, type Autopsy, type Holding, type Status } from "@/lib/types";
 import { BurialTestBox } from "./burial-test";
 import { ConnectButton, short } from "./connect-button";
+import { LinkHint } from "./link-hint";
 import { DataByCoinGecko } from "./site-chrome";
 import { useBurial, type BurialState } from "./use-burial";
 
@@ -32,6 +33,30 @@ function quickCause(h: Holding): string {
   if (h.market.launchpad && !h.market.launchpad.completed) return "Never graduated";
   if (h.market.liquidityUsd !== null && h.market.liquidityUsd < 100) return "Liquidity gone";
   return "Stopped trading";
+}
+
+/** "59 coins and 162 empty accounts": coins and empty accounts are counted apart, never added up as coins. */
+function countLabel(coins: number, empty: number): string {
+  const c = `${coins} ${coins === 1 ? "coin" : "coins"}`;
+  const e = `${empty} empty ${empty === 1 ? "account" : "accounts"}`;
+  return coins > 0 && empty > 0 ? `${c} and ${e}` : coins > 0 ? c : empty > 0 ? e : "Nothing";
+}
+
+function splitCount(hs: Holding[]): { coins: number; empty: number } {
+  const empty = hs.filter((h) => h.status === "empty").length;
+  return { coins: hs.length - empty, empty };
+}
+
+/** A short fingerprint of the ticked accounts, so a burial test result is cleared when the ticks change. */
+function selectionKey(hs: Holding[]): string {
+  let x = 2166136261;
+  for (const h of hs) {
+    for (let i = 0; i < h.account.length; i++) {
+      x ^= h.account.charCodeAt(i);
+      x = Math.imul(x, 16777619);
+    }
+  }
+  return `${hs.length}-${(x >>> 0).toString(36)}`;
 }
 
 function labelFor(hs: Holding[], account: string): string {
@@ -66,10 +91,14 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
   const plan = useMemo(() => planBurial(a.wallet, deferredPicked), [a.wallet, deferredPicked]);
   const owner = publicKey?.toBase58() ?? null;
   const isOwner = owner === a.wallet;
+  const pickedCount = splitCount(picked);
+  const testKey = useMemo(() => selectionKey(picked), [picked]);
 
   const by = (st: Status[]) => a.holdings.filter((h) => st.includes(h.status));
   const dead = by(["dead"]);
   const spam = by(["spam"]);
+  const copycats = spam.filter((h) => h.impostor);
+  const noBuy = spam.filter((h) => !h.impostor);
   const dying = by(["dying"]);
   const alive = by(["alive"]);
   const empty = by(["empty"]);
@@ -131,7 +160,8 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
           {dying.length > 0 && `${dying.length} more ${dying.length === 1 ? "is" : "are"} dying. `}
           {alive.length > 0 && `${alive.length} ${alive.length === 1 ? "is" : "are"} alive. `}
           {empty.length > 0 && `${empty.length} empty account${empty.length === 1 ? " still holds" : "s still hold"} a deposit. `}
-          {spam.length > 0 && `${spam.length} of the dead ${spam.length === 1 ? "is spam" : "are spam"}: copycats or coins this wallet never bought.`}
+          {copycats.length > 0 && `${copycats.length} of the dead ${copycats.length === 1 ? "is a copycat" : "are copycats"}. `}
+          {noBuy.length > 0 && `${noBuy.length} of the dead ${noBuy.length === 1 ? "has" : "have"} no buy on record.`}
         </p>
       </section>
 
@@ -147,9 +177,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
                 <p className="mt-2 text-[15px] leading-relaxed">Nothing here can be buried. Coroner only buries coins that have stopped trading and empty accounts.</p>
               ) : (
                 <>
-                  <p className="mt-2 font-display text-[30px] leading-tight">
-                    {picked.length} {picked.length === 1 ? "coin" : "coins"} ticked
-                  </p>
+                  <p className="mt-2 font-display text-[30px] leading-tight">{countLabel(pickedCount.coins, pickedCount.empty)} ticked</p>
                   <dl className="mt-3 space-y-1.5 font-mono text-[14px]">
                     <div className="flex justify-between gap-3">
                       <dt className="text-ink-soft">Deposits that come back</dt>
@@ -171,7 +199,11 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
                   <div className="mt-4">
                     {isOwner ? (
                       <button type="button" className="btn btn-stamp w-full" disabled={picked.length === 0 || state.stage !== "idle"} onClick={() => setDialog(true)}>
-                        Bury {picked.length} {picked.length === 1 ? "coin" : "coins"}
+                        {pickedCount.coins > 0 && pickedCount.empty > 0
+                          ? `Bury ${pickedCount.coins}, close ${pickedCount.empty}`
+                          : pickedCount.empty > 0
+                            ? `Close ${countLabel(0, pickedCount.empty)}`
+                            : `Bury ${countLabel(pickedCount.coins, 0)}`}
                       </button>
                     ) : (
                       <div className="space-y-3">
@@ -188,7 +220,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
                             <p className="text-[12.5px] leading-snug text-ink-faint">Only the owner of {short(a.wallet)} can bury its coins.</p>
                           </div>
                         )}
-                        {picked.length > 0 && <BurialTestBox wallet={a.wallet} items={() => picked.map(toItem)} />}
+                        {picked.length > 0 && <BurialTestBox key={testKey} wallet={a.wallet} items={() => picked.map(toItem)} />}
                       </div>
                     )}
                   </div>
@@ -212,14 +244,41 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
         </div>
       )}
 
-      <Group title="Dead" count={dead.length} hint="No trade in 30 days, or under $100 of liquidity left." holdings={dead} onAll={(on) => setGroup(dead, on)}>
-        <TagGrid holdings={dead} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} canBury={isOwner} />
+      <Group
+        title="Dead"
+        count={dead.length}
+        hint="No trade in any of its pools for 30 days, or under $100 of liquidity left. Tick a tag's eyelet to put it in or leave it out of the burial."
+        holdings={dead}
+        onAll={(on) => setGroup(dead, on)}
+      >
+        <TagGrid holdings={dead} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
       </Group>
-      <Group title="Spam" count={spam.length} hint="Dead copycats, and dead coins CoinGecko has no record of this wallet buying." holdings={spam} onAll={(on) => setGroup(spam, on)}>
-        <TagGrid holdings={spam} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} canBury={isOwner} />
+      <Group
+        title="Copycats"
+        count={copycats.length}
+        hint="Dead coins made to pass for another: hidden characters in the name, or the symbol of one of Solana's top coins on CoinGecko without being that coin."
+        holdings={copycats}
+        onAll={(on) => setGroup(copycats, on)}
+      >
+        <TagGrid holdings={copycats} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
       </Group>
-      <Group title="Empty accounts" count={empty.length} hint="Nothing left in them, but each still holds its deposit." holdings={empty} onAll={(on) => setGroup(empty, on)}>
-        <TagGrid holdings={empty} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} canBury={isOwner} />
+      <Group
+        title="No buy on record"
+        count={noBuy.length}
+        hint="Dead coins CoinGecko has no record of this wallet buying: airdrops, transfers in, or buys it missed. They cost nothing on record."
+        holdings={noBuy}
+        onAll={(on) => setGroup(noBuy, on)}
+      >
+        <TagGrid holdings={noBuy} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
+      </Group>
+      <Group
+        title="Empty accounts"
+        count={empty.length}
+        hint="Nothing left in them, but each still holds its deposit. Closing one doesn't stop the wallet receiving that coin again later."
+        holdings={empty}
+        onAll={(on) => setGroup(empty, on)}
+      >
+        <TagGrid holdings={empty} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
       </Group>
       <Group title="Dying" count={dying.length} hint="Still trading, but thinly. Sell while you can; Coroner never buries these.">
         <Rows holdings={dying} />
@@ -227,7 +286,11 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
       <Group title="Alive" count={alive.length} hint="Trading with enough liquidity to sell.">
         <Rows holdings={alive} />
       </Group>
-      <Group title="Can't be buried" count={stuck.length} hint="Frozen by their creator, collectibles, or accounts someone else controls.">
+      <Group
+        title="Can't be buried"
+        count={stuck.length}
+        hint="Frozen by their creator, collectibles, accounts someone else controls, or coins Coroner couldn't check in full this time."
+      >
         <Rows holdings={stuck} showBlocker />
       </Group>
 
@@ -250,6 +313,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
         <BurialDialog
           state={state}
           picked={picked}
+          holdings={a.holdings}
           lamports={pickedLamports}
           txs={plan.txs}
           onConfirm={() => bury(picked.map(toItem))}
@@ -280,30 +344,45 @@ function noCostReason(a: Autopsy): string {
   }
 }
 
+function NotOnRecord({ reason, valueHeldUsd }: { reason: string; valueHeldUsd: number }) {
+  return (
+    <section className="sheet self-start">
+      <div className="sheet-frame">
+        <div className="sheet-body p-5">
+          <p className="label">The real result</p>
+          <p className="mt-2 font-display text-[26px] leading-tight">What these coins cost: not on record.</p>
+          <p className="mt-2 max-w-[56ch] text-[14.5px] leading-relaxed text-ink-soft">{reason}</p>
+          <p className="mt-3 font-mono text-[14px]">
+            Could sell for today: <strong>{fmtUsd(valueHeldUsd)}</strong>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Ledger({ a }: { a: Autopsy }) {
   const s = a.summary;
   if (s.realizedUsd === null || s.costHeldUsd === null || s.valueBoughtUsd === null || s.realResultUsd === null) {
-    return (
-      <section className="sheet self-start">
-        <div className="sheet-frame">
-          <div className="sheet-body p-5">
-            <p className="label">The real result</p>
-            <p className="mt-2 font-display text-[26px] leading-tight">What these coins cost: not on record.</p>
-            <p className="mt-2 max-w-[56ch] text-[14.5px] leading-relaxed text-ink-soft">{noCostReason(a)}</p>
-            <p className="mt-3 font-mono text-[14px]">
-              Could sell for today: <strong>{fmtUsd(s.valueHeldUsd)}</strong>
-            </p>
-          </div>
-        </div>
-      </section>
-    );
+    return <NotOnRecord reason={noCostReason(a)} valueHeldUsd={s.valueHeldUsd} />;
   }
   const unsold = s.realizedUsd - s.realResultUsd;
   // Tokens with no recorded buy, left out of the result above because their cost is unknown.
-  const leftOut = [
-    (s.unrecordedSoldUsd ?? 0) > 0.005 ? `${fmtUsd(s.unrecordedSoldUsd)} sold` : null,
-    s.valueHeldUsd - s.valueBoughtUsd > 0.005 ? `${fmtUsd(s.valueHeldUsd - s.valueBoughtUsd)} still held` : null,
-  ].filter(Boolean);
+  const leftOutSold = s.unrecordedSoldUsd ?? 0;
+  const leftOutHeld = Math.max(0, s.valueHeldUsd - s.valueBoughtUsd);
+  const leftOut = [leftOutSold > 0.005 ? `${fmtUsd(leftOutSold)} sold` : null, leftOutHeld > 0.005 ? `${fmtUsd(leftOutHeld)} still held` : null].filter(Boolean);
+  const counted = Math.abs(s.realizedUsd) + s.valueBoughtUsd + s.costHeldUsd;
+  const uncounted = leftOutSold + leftOutHeld;
+  // Nothing bought on record but plenty moved: a "real result" of $0 would say nothing true.
+  if (counted < 1 && uncounted >= 1) {
+    return (
+      <NotOnRecord
+        reason={`CoinGecko has no record of this wallet buying the coins it sold or still holds (${fmtUsd(uncounted)} of them), so what they cost is unknown. They came in by transfer, by airdrop, or through buys CoinGecko doesn't record.`}
+        valueHeldUsd={s.valueHeldUsd}
+      />
+    );
+  }
+  const mostlyUncounted = uncounted > 10 * counted;
   return (
     <section className="sheet self-start">
       <div className="sheet-frame">
@@ -335,6 +414,11 @@ function Ledger({ a }: { a: Autopsy }) {
               </tr>
             </tbody>
           </table>
+          {mostlyUncounted && (
+            <p className="mt-2 text-[13.5px] leading-snug text-stamp">
+              Most of what this wallet traded came in without a recorded buy ({fmtUsd(uncounted)}), so this result covers only a small part of it.
+            </p>
+          )}
           {leftOut.length > 0 && (
             <p className="mt-1 text-right font-mono text-[12.5px] text-ink-faint">
               Not counted, no buy on record:{" "}
@@ -415,14 +499,12 @@ function TagGrid({
   buried,
   toggle,
   wallet,
-  canBury,
 }: {
   holdings: Holding[];
   selected: Set<string>;
   buried: Set<string>;
   toggle: (a: string) => void;
   wallet: string;
-  canBury: boolean;
 }) {
   const [all, setAll] = useState(false);
   const shown = all ? holdings : holdings.slice(0, 48);
@@ -431,47 +513,63 @@ function TagGrid({
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((h) => {
           const isBuried = buried.has(h.account);
-          const name = shownName(h.market?.name) || "Unknown coin";
+          const isEmpty = h.status === "empty";
+          const name = shownName(h.market?.name) || (isEmpty ? `Mint ${h.mint.slice(0, 4)}...${h.mint.slice(-4)}` : "Unknown coin");
           const symbol = shownSymbol(h.market?.symbol) || h.mint.slice(0, 4);
+          const pickable = h.buryable && !isBuried;
+          const picked = pickable && selected.has(h.account);
+          const pickId = `pick-${h.account}`;
+          const certHref = `/c/${h.mint}?w=${wallet}`;
+          const liq = h.market?.liquidityUsd ?? null;
+          // A coin dead for want of trades has its pools priced at a trade long past, so its liquidity
+          // figure would only mislead. It is shown when running out of liquidity is what killed it.
+          const facts = isEmpty
+            ? `deposit ${fmtSol(h.lamports)} SOL`
+            : [liq !== null && liq < RULES.deadLiquidityUsd ? `liquidity ${fmtUsd(liq)}` : null, h.costHeldUsd !== null ? `paid ${fmtUsd(h.costHeldUsd)}` : null]
+                .filter(Boolean)
+                .join(" · ");
+          const title = (
+            <>
+              <p className="truncate font-mono text-[16px] font-bold leading-tight">{symbol}</p>
+              <p className="truncate text-[12.5px] text-ink-soft">
+                {name}
+                {h.impostor && <span className="ml-1 font-semibold text-stamp">copycat</span>}
+              </p>
+            </>
+          );
           return (
-            <li key={h.account} className={`tag ${h.buryable ? "" : "tag-dim"} ${isBuried ? "opacity-90" : ""}`}>
+            <li key={h.account} data-picked={picked ? "true" : undefined} className={`tag ${h.buryable ? "" : "tag-dim"} ${isBuried ? "opacity-90" : ""}`}>
+              {/* The eyelet doubles as the tick: tapping it ticks the box. */}
+              {pickable && <label htmlFor={pickId} className="tag-pick" title={picked ? "In the burial: tap to leave it out" : "Left out: tap to add it"} aria-hidden="true" />}
               {isBuried && (
                 <span className="pointer-events-none absolute right-3 top-1/2 z-10 -translate-y-1/2 -rotate-[8deg]" aria-hidden="true">
                   <span className="stamp stamp-slam text-[20px]">Buried</span>
                 </span>
               )}
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate font-mono text-[16px] font-bold leading-tight">{symbol}</p>
-                  <p className="truncate text-[12.5px] text-ink-soft">
-                    {name}
-                    {h.impostor && <span className="ml-1 font-semibold text-stamp">copycat</span>}
-                  </p>
-                </div>
-                {h.buryable && !isBuried && canBury && (
+                {isEmpty ? (
+                  <div className="min-w-0">{title}</div>
+                ) : (
+                  <Link href={certHref} prefetch={false} className="min-w-0 hover:underline" aria-label={`Death certificate for ${name}`}>
+                    {title}
+                  </Link>
+                )}
+                {pickable && (
                   <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em]">
-                    <input type="checkbox" className="h-4 w-4 accent-[var(--color-stamp)]" checked={selected.has(h.account)} onChange={() => toggle(h.account)} />
-                    Bury
+                    <input id={pickId} type="checkbox" className="h-4 w-4 accent-[var(--color-stamp)]" checked={picked} onChange={() => toggle(h.account)} />
+                    {isEmpty ? "Close" : "Bury"}
                   </label>
                 )}
               </div>
               <p className="mt-2 font-mono text-[12.5px] leading-snug">
                 <span className="font-bold uppercase">{quickCause(h)}</span>
-                {h.market?.lastTradeAt && <> · last trade {fmtDate(h.market.lastTradeAt)}</>}
+                {!isEmpty && h.market?.lastTradeAt && <> · last trade {fmtDate(h.market.lastTradeAt)}</>}
               </p>
-              <p className="mt-0.5 font-mono text-[12px] text-ink-soft">
-                {h.status === "empty" ? (
-                  <>deposit {fmtSol(h.lamports)} SOL</>
-                ) : (
-                  <>
-                    liquidity {fmtUsd(h.market?.liquidityUsd)}
-                    {h.costHeldUsd !== null && <> · paid {fmtUsd(h.costHeldUsd)}</>}
-                  </>
-                )}
-              </p>
-              {h.status !== "empty" && (
-                <Link href={`/c/${h.mint}?w=${wallet}`} className="link mt-2 inline-block text-[12.5px] font-semibold" prefetch={false}>
+              {facts && <p className="mt-0.5 font-mono text-[12px] text-ink-soft">{facts}</p>}
+              {!isEmpty && (
+                <Link href={certHref} className="link mt-2 inline-block text-[12.5px] font-semibold" prefetch={false}>
                   Death certificate
+                  <LinkHint />
                 </Link>
               )}
             </li>
@@ -515,6 +613,7 @@ function Rows({ holdings, showBlocker = false }: { holdings: Holding[]; showBloc
 function BurialDialog({
   state,
   picked,
+  holdings,
   lamports,
   txs,
   onConfirm,
@@ -522,6 +621,7 @@ function BurialDialog({
 }: {
   state: BurialState;
   picked: Holding[];
+  holdings: Holding[];
   lamports: number;
   txs: number;
   onConfirm: () => void;
@@ -530,7 +630,9 @@ function BurialDialog({
   const busy = state.stage === "checking" || state.stage === "signing" || state.stage === "sending";
   const confirmed = state.sent.filter((t) => t.status === "confirmed");
   const returned = confirmed.reduce((s, t) => s + t.lamports, 0);
-  const buriedCount = confirmed.reduce((s, t) => s + t.accounts.length, 0);
+  const buriedAccounts = new Set(confirmed.flatMap((t) => t.accounts));
+  const done = splitCount(holdings.filter((h) => buriedAccounts.has(h.account)));
+  const order = splitCount(picked);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="burial-title">
       <div className="sheet w-full max-w-lg">
@@ -540,7 +642,7 @@ function BurialDialog({
               <>
                 <span className="stamp stamp-slam inline-block -rotate-[6deg] text-[34px]">Buried</span>
                 <h2 id="burial-title" className="mt-5 font-display text-[30px] leading-tight">
-                  {buriedCount} {buriedCount === 1 ? "coin" : "coins"} buried.
+                  {countLabel(done.coins, done.empty)} buried.
                 </h2>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{fmtSol(returned)} SOL came back to this wallet. The burial is now part of the Cemetery.</p>
                 {state.skipped.length > 0 && (
@@ -580,12 +682,14 @@ function BurialDialog({
               <>
                 <p className="label">Burial order</p>
                 <h2 id="burial-title" className="mt-2 font-display text-[30px] leading-tight">
-                  Bury {picked.length} {picked.length === 1 ? "coin" : "coins"}?
+                  Bury {countLabel(order.coins, order.empty)}?
                 </h2>
                 <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed">
-                  <li>
-                    <strong>Burns what is left</strong> of each coin. Nobody is buying them, so they are worth nothing to you.
-                  </li>
+                  {order.coins > 0 && (
+                    <li>
+                      <strong>Burns what is left</strong> of each coin. Nobody is buying them, so they are worth nothing to you.
+                    </li>
+                  )}
                   <li>
                     <strong>Closes each account.</strong> The deposits, {fmtSol(lamports)} SOL in all, come back to this wallet.
                   </li>

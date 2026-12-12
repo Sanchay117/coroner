@@ -196,6 +196,65 @@ body {
     filter: saturate(0.45);
     opacity: 0.8;
   }
+  /* A dot after a link that pulses while its page loads. Shown only if the wait passes 100ms. */
+  .link-hint {
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-left: 0.4em;
+    border-radius: 9999px;
+    background: var(--color-stamp);
+    vertical-align: 0.1em;
+    opacity: 0;
+    visibility: hidden;
+  }
+  .link-hint.is-pending {
+    visibility: visible;
+    animation:
+      hint-in 200ms ease 100ms forwards,
+      hint-pulse 1s ease-in-out 300ms infinite;
+  }
+  @keyframes hint-in {
+    to {
+      opacity: 0.9;
+    }
+  }
+  @keyframes hint-pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .link-hint.is-pending {
+      animation: none;
+      opacity: 0.9;
+    }
+  }
+  /* On a tag that can be buried, the eyelet is the tick: the whole eyelet strip toggles it, and a
+     ticked tag's eyelet fills with stamp ink. */
+  .tag-pick {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 44px;
+    z-index: 1;
+    cursor: pointer;
+  }
+  .tag[data-picked="true"]::before {
+    background: var(--color-stamp);
+    box-shadow:
+      0 0 0 3px var(--color-manila-deep),
+      inset 0 0 0 2.5px var(--color-paper);
+  }
+  .tag:has(.tag-pick:hover)::before {
+    box-shadow:
+      0 0 0 3px var(--color-stamp),
+      inset 0 1px 2px rgb(23 33 28 / 0.35);
+  }
+  .tag[data-picked="true"]:has(.tag-pick:hover)::before {
+    box-shadow:
+      0 0 0 3px var(--color-stamp),
+      inset 0 0 0 2.5px var(--color-paper);
+  }
 
   /* The rubber stamp: double rule, violet ink, a little uneven. */
   .stamp {
