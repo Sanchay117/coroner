@@ -58,6 +58,7 @@ export function lossRecordCsv(a: Autopsy): string {
     ["Bought coins still held could sell for (USD)", s.valueBoughtUsd],
     ["Real result (USD)", s.realResultUsd],
     ["Everything held could sell for (USD)", s.valueHeldUsd],
+    ["Sold with no recorded buy, not counted (USD)", s.unrecordedSoldUsd],
     ["Note", "The real result counts only tokens the wallet is recorded buying and leaves out SOL, stablecoins and staked SOL. Data by CoinGecko API. Not tax advice."],
   ];
   return [HEADERS, ...rows, ...footer].map((r) => r.map(cell).join(",")).join("\n") + "\n";

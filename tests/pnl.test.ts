@@ -55,7 +55,7 @@ vi.mock("../lib/cg", async (importOriginal) => {
   };
 });
 
-const { boughtRealized, getWalletPnl } = await import("../lib/market");
+const { boughtRealized, getWalletPnl, unrecordedSold } = await import("../lib/market");
 
 describe("boughtRealized", () => {
   it("matches CoinGecko when the wallet sold no more than it bought", () => {
@@ -67,6 +67,14 @@ describe("boughtRealized", () => {
   });
   it("counts nothing for a coin that was never bought, like an airdrop sold", () => {
     expect(boughtRealized(0, 1_000, 0, 47_000_000)).toBe(0);
+  });
+});
+
+describe("unrecordedSold", () => {
+  it("is what the tokens sold beyond those bought brought in", () => {
+    expect(unrecordedSold(10, 15, 30)).toBe(10); // 5 extra at $2 each
+    expect(unrecordedSold(0, 4, 8)).toBe(8); // never bought: the whole sale
+    expect(unrecordedSold(10, 5, 20)).toBe(0); // sold less than bought
   });
 });
 
@@ -82,12 +90,18 @@ describe("getWalletPnl", () => {
     state.total = 450;
     const quiet = { sold: 0, sellUsd: 0, reported: 0 };
     state.pages.set(1, [stat(SOL, { reported: 9_000 }), stat("MemeA"), ...Array.from({ length: 298 }, (_, i) => stat(`Filler${i}`, quiet))]);
-    state.pages.set(2, [stat(USDC, { reported: 2_000 }), stat("MemeB", { sold: 10, sellUsd: 4, reported: -6 }), ...Array.from({ length: 148 }, (_, i) => stat(`Late${i}`, quiet))]);
+    state.pages.set(2, [
+      stat(USDC, { sold: 900, sellUsd: 900, reported: 2_000 }),
+      stat("MemeB", { sold: 10, sellUsd: 4, reported: -6 }),
+      stat("Gift", { bought: 0, buyUsd: 0, sold: 100, sellUsd: 50, reported: 50 }),
+      ...Array.from({ length: 147 }, (_, i) => stat(`Late${i}`, quiet)),
+    ]);
     const pnl = await getWalletPnl("Wallet");
     expect(state.asked.sort()).toEqual([1, 2]);
     expect(pnl?.complete).toBe(true);
     expect(pnl?.trades.has("MemeB")).toBe(true);
-    expect(pnl?.realizedUsd).toBe(9); // MemeA +15, MemeB -6; SOL and USDC left out
+    expect(pnl?.realizedUsd).toBe(9); // MemeA +15, MemeB -6, Gift unknown; SOL and USDC left out
+    expect(pnl?.unrecordedSoldUsd).toBe(50); // the Gift sale; USDC's 890 extra dollars are left out
     expect(pnl?.realizedAllUsd).toBe(999_999); // CoinGecko's own total is kept for reference
     expect(pnl?.trades.get("MemeA")?.reportedRealizedUsd).toBe(15);
     expect(pnl?.receipts).toHaveLength(2);
@@ -100,6 +114,7 @@ describe("getWalletPnl", () => {
     expect(state.asked).toEqual([1]);
     expect(pnl?.complete).toBe(false);
     expect(pnl?.realizedUsd).toBeNull();
+    expect(pnl?.unrecordedSoldUsd).toBeNull();
     expect(pnl?.tokensTraded).toBe(58_955);
   });
 

@@ -57,6 +57,7 @@ const autopsyFixture: Autopsy = {
     costDeadUsd: 300,
     valueHeldUsd: 0,
     valueBoughtUsd: 0,
+    unrecordedSoldUsd: 0,
     realResultUsd: -180,
     reclaimableLamports: 2_039_280,
     buryableAccounts: 1,

@@ -109,6 +109,8 @@ export interface Summary {
   valueHeldUsd: number;
   /** The same, for only the tokens it is recorded buying. Null unless the whole history was read. */
   valueBoughtUsd: number | null;
+  /** What it got for tokens sold with no recorded buy: left out of realized, cost unknown. */
+  unrecordedSoldUsd: number | null;
   /** Realized PnL plus what the bought coins still held could sell for, minus what they cost. */
   realResultUsd: number | null;
   /** Lamports locked in accounts Coroner can close. */

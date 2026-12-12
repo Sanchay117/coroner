@@ -278,7 +278,11 @@ function Ledger({ a }: { a: Autopsy }) {
     );
   }
   const unsold = s.realizedUsd - s.realResultUsd;
-  const unbought = s.valueHeldUsd - s.valueBoughtUsd;
+  // Tokens with no recorded buy, left out of the result above because their cost is unknown.
+  const leftOut = [
+    (s.unrecordedSoldUsd ?? 0) > 0.005 ? `${fmtUsd(s.unrecordedSoldUsd)} sold` : null,
+    s.valueHeldUsd - s.valueBoughtUsd > 0.005 ? `${fmtUsd(s.valueHeldUsd - s.valueBoughtUsd)} still held` : null,
+  ].filter(Boolean);
   return (
     <section className="sheet self-start">
       <div className="sheet-frame">
@@ -304,6 +308,7 @@ function Ledger({ a }: { a: Autopsy }) {
               </tr>
             </tbody>
           </table>
+          {leftOut.length > 0 && <p className="mt-1 text-right font-mono text-[12.5px] text-ink-faint">Not counted, no buy on record: {leftOut.join(" · ")}</p>}
           <p className="mt-3 text-[13.5px] leading-relaxed text-ink-soft">
             Realized profit alone says {fmtUsd(s.realizedUsd, { signed: true })}.{" "}
             {unsold > 0.005 ? (
@@ -314,8 +319,7 @@ function Ledger({ a }: { a: Autopsy }) {
             ) : null}
           </p>
           <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
-            Added up from CoinGecko&apos;s record of every coin this wallet traded. Only tokens the wallet is recorded buying count: anything that came in another way (an airdrop, a transfer, SOL from an exchange) has no known cost
-            {unbought > 0.005 ? <>, so the {fmtUsd(unbought)} such coins could sell for is left out too</> : null}. SOL, stablecoins and staked SOL are left out.
+            Added up from CoinGecko&apos;s record of every coin this wallet traded. Only tokens with a recorded buy count: tokens that came in another way (a transfer, an airdrop, or a buy that isn&apos;t on record) have no known cost. SOL, stablecoins and staked SOL are left out.
           </p>
         </div>
       </div>

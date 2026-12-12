@@ -81,7 +81,7 @@ export async function autopsy(wallet: string, now = Date.now()): Promise<Autopsy
     wallet,
     examinedAt: new Date(now).toISOString(),
     mode: cgMode(),
-    summary: summarize(holdings, pnl?.realizedUsd ?? null, historyRead),
+    summary: summarize(holdings, pnl?.realizedUsd ?? null, historyRead, pnl?.unrecordedSoldUsd ?? null),
     tradeHistory,
     holdings,
     unchecked: unchecked.size,

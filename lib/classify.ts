@@ -185,7 +185,7 @@ export function buildHolding(a: TokenAccount, m: TokenMarket | null, t: TokenTra
  * so selling a coin at today's price never changes the real result. SOL, dollars and staked SOL are left
  * out: they are what a wallet trades with, not what it bets on.
  */
-export function summarize(holdings: Holding[], realizedUsd: number | null, historyRead: boolean): Summary {
+export function summarize(holdings: Holding[], realizedUsd: number | null, historyRead: boolean, unrecordedSoldUsd: number | null = null): Summary {
   const counts = { alive: 0, dying: 0, dead: 0, spam: 0, empty: 0, frozen: 0, nft: 0 } as Record<Status, number>;
   let costHeldUsd = 0;
   let costDeadUsd = 0;
@@ -215,6 +215,7 @@ export function summarize(holdings: Holding[], realizedUsd: number | null, histo
     costDeadUsd: historyRead ? costDeadUsd : null,
     valueHeldUsd,
     valueBoughtUsd: historyRead ? valueBoughtUsd : null,
+    unrecordedSoldUsd: historyRead ? unrecordedSoldUsd : null,
     realResultUsd: historyRead && realizedUsd !== null ? realizedUsd + valueBoughtUsd - costHeldUsd : null,
     reclaimableLamports,
     buryableAccounts,

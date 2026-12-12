@@ -154,6 +154,12 @@ export interface WalletPnl {
    * wallet is recorded buying (see boughtRealized). Null unless complete.
    */
   realizedUsd: number | null;
+  /**
+   * What the wallet got for tokens it sold beyond those it is recorded buying (SOL and dollars left
+   * out). Their cost is unknown, so realizedUsd leaves them out and the site says how much. Null unless
+   * complete.
+   */
+  unrecordedSoldUsd: number | null;
   /** CoinGecko's own total for the wallet, SOL and dollars included. */
   realizedAllUsd: number | null;
   trades: Map<string, TokenTrades>;
@@ -170,6 +176,12 @@ export interface WalletPnl {
 export function boughtRealized(bought: number, sold: number, buyUsd: number, sellUsd: number): number {
   if (!(bought > 0) || !(sold > 0)) return 0;
   return Math.min(bought, sold) * (sellUsd / sold - buyUsd / bought);
+}
+
+/** What the tokens sold beyond those bought brought in, at the average sell price: the part left out. */
+export function unrecordedSold(bought: number, sold: number, sellUsd: number): number {
+  if (!(sold > 0)) return 0;
+  return Math.max(sold - Math.max(bought, 0), 0) * (sellUsd / sold);
 }
 
 function toTrades(s: PnlStat): TokenTrades {
@@ -220,11 +232,17 @@ export async function getWalletPnl(owner: string): Promise<WalletPnl | null> {
   const trades = new Map<string, TokenTrades>();
   for (const s of stats) trades.set(s.address, toTrades(s));
   let realized = 0;
-  for (const t of trades.values()) if (!BASE_MINTS.has(t.mint)) realized += t.realizedUsd ?? 0;
+  let unrecorded = 0;
+  for (const t of trades.values()) {
+    if (BASE_MINTS.has(t.mint)) continue;
+    realized += t.realizedUsd ?? 0;
+    unrecorded += unrecordedSold(t.boughtAmount, t.soldAmount, t.sellUsd);
+  }
   return {
     tokensTraded,
     complete,
     realizedUsd: complete ? realized : null,
+    unrecordedSoldUsd: complete ? unrecorded : null,
     realizedAllUsd: num(head.total_realized_pnl_usd),
     trades,
     receipts,

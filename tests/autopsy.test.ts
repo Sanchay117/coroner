@@ -44,6 +44,7 @@ const history = (over: Partial<WalletPnl>): WalletPnl => ({
   tokensTraded: 12,
   complete: true,
   realizedUsd: 50,
+  unrecordedSoldUsd: 0,
   realizedAllUsd: 50,
   trades: new Map(),
   receipts: [],
