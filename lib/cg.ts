@@ -12,8 +12,13 @@ const PUBLIC_BASE = "https://api.geckoterminal.com/api/v2";
 
 export type Mode = "pro" | "public";
 
+/** The key, with stray spaces from pasting removed. Blank counts as no key. */
+function apiKey(): string {
+  return process.env.COINGECKO_API_KEY?.trim() ?? "";
+}
+
 export function cgMode(): Mode {
-  return process.env.COINGECKO_API_KEY ? "pro" : "public";
+  return apiKey() ? "pro" : "public";
 }
 
 export class CgError extends Error {
@@ -116,7 +121,7 @@ export async function cgGet<T>(path: string, opts: GetOptions): Promise<Fetched<
 
   const headers: Record<string, string> =
     mode === "pro"
-      ? { accept: "application/json", "x-cg-pro-api-key": process.env.COINGECKO_API_KEY! }
+      ? { accept: "application/json", "x-cg-pro-api-key": apiKey() }
       : { accept: "application/json" };
   const limit = mode === "pro" ? proLimit : publicLimit;
 
