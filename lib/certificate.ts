@@ -384,7 +384,9 @@ async function optional<T>(p: Promise<T | null>): Promise<T | null> {
 
 /** Fetches everything a certificate needs. One token, about five calls, cached for hours. */
 export async function certificateFor(mint: string, now = Date.now()): Promise<Certificate> {
-  const { markets, receipts } = await getTokensMarket([mint]);
+  const { markets, receipts, failed } = await getTokensMarket([mint]);
+  // Without the market lookup we can't tell "never traded" from "unknown": don't guess.
+  if (failed.length) throw new Error("CoinGecko market data unavailable");
   const market = markets.get(mint) ?? null;
   const [info, pools, candles] = await Promise.all([
     market ? optional(getTokenInfo(mint)) : Promise.resolve(null),

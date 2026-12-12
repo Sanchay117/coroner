@@ -58,16 +58,25 @@ export function toMarket(a: TokenAttrs, topPoolId?: string): TokenMarket {
   };
 }
 
-export async function getTokensMarket(mints: string[]): Promise<{ markets: Map<string, TokenMarket>; receipts: Receipt[] }> {
+/**
+ * Market data for many tokens, in batches. A batch that fails (rate limit, outage) is reported in
+ * `failed` rather than thrown: those coins are unchecked, which is not the same as dead.
+ */
+export async function getTokensMarket(mints: string[]): Promise<{ markets: Map<string, TokenMarket>; receipts: Receipt[]; failed: string[] }> {
   const size = cgMode() === "pro" ? 50 : 30;
   const markets = new Map<string, TokenMarket>();
   const receipts: Receipt[] = [];
+  const failed: string[] = [];
   const batches: string[][] = [];
   for (let i = 0; i < mints.length; i += size) batches.push(mints.slice(i, i + size));
   const results = await Promise.all(
     batches.map((b) =>
       cgGet<MultiResponse>(`/onchain/networks/${NET}/tokens/multi/${b.join(",")}?include=top_pools&include_inactive_source=true`, {
         ttl: 900,
+      }).catch((e: unknown) => {
+        console.warn("market batch failed:", (e as Error).message.slice(0, 120));
+        failed.push(...b);
+        return null;
       }),
     ),
   );
@@ -79,7 +88,7 @@ export async function getTokensMarket(mints: string[]): Promise<{ markets: Map<s
       markets.set(m.mint, m);
     }
   }
-  return { markets, receipts };
+  return { markets, receipts, failed };
 }
 
 // ---- SOL price, to show returned deposits in dollars ---------------------------------------------
