@@ -59,6 +59,7 @@ const autopsyFixture: Autopsy = {
     reclaimableLamports: 2_039_280,
     buryableAccounts: 1,
   },
+  tradeHistory: { status: "read", coins: 12 },
   holdings: [
     holding({
       market: {

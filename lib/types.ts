@@ -88,13 +88,13 @@ export interface Holding extends TokenAccount {
 export interface Summary {
   tokens: number;
   counts: Record<Status, number>;
-  /** All-time realized PnL on Solana, as CoinGecko reports it. */
+  /** All-time realized profit or loss on Solana, from CoinGecko's per-coin figures, SOL and dollars left out. */
   realizedUsd: number | null;
-  /** What the wallet paid for tokens it still holds. */
+  /** What the wallet paid for coins it still holds (SOL and dollars left out). */
   costHeldUsd: number | null;
-  /** Of that, what it paid for tokens that are now dead, spam or frozen. */
+  /** Of that, what it paid for coins that are now dead, spam or frozen. */
   costDeadUsd: number | null;
-  /** The most the tokens it still holds could sell for today, dead ones at zero. */
+  /** The most the coins it still holds could sell for today, dead ones at zero (SOL and dollars left out). */
   valueHeldUsd: number;
   /** Realized PnL plus held value minus held cost. */
   realResultUsd: number | null;
@@ -103,11 +103,26 @@ export interface Summary {
   buryableAccounts: number;
 }
 
+/** Coroner reads a wallet's trade history in full up to this many coins (10 pages of 300, fetched together). */
+export const TRADE_HISTORY_LIMIT = 3_000;
+
+/** How much of CoinGecko's trade history for the wallet Coroner read. */
+export interface TradeHistory {
+  /**
+   * read: every coin's record. partial: too long to read in full, so costs are left out.
+   * none: CoinGecko has no record. failed: didn't load this time. off: running without a key.
+   */
+  status: "read" | "partial" | "none" | "failed" | "off";
+  /** Different coins traded, by CoinGecko's count (0 unless read or partial). */
+  coins: number;
+}
+
 export interface Autopsy {
   wallet: string;
   examinedAt: string;
   mode: "pro" | "public";
   summary: Summary;
+  tradeHistory: TradeHistory;
   holdings: Holding[];
   /** Coins left out because CoinGecko didn't answer for them (never treated as dead). */
   unchecked: number;

@@ -5,7 +5,10 @@ import { buildHolding, sortHoldings, summarize } from "./classify";
 import { cgMode } from "./cg";
 import { getTokensMarket, getWalletBalances, getWalletPnl } from "./market";
 import { getTokenAccounts } from "./solana";
-import type { Autopsy, Receipt } from "./types";
+import type { Autopsy, Receipt, TradeHistory } from "./types";
+
+const PNL_FAILED =
+  "CoinGecko's trade history for this wallet didn't load this time, so what the coins cost is left out. Reload in a minute to include it.";
 
 /** Optional extras: if they fail, the examination goes on without them and says so. */
 async function optional<T>(p: Promise<T | null>, note: string, notes: string[]): Promise<T | null> {
@@ -26,11 +29,7 @@ export async function autopsy(wallet: string, now = Date.now()): Promise<Autopsy
   const notes: string[] = [];
   const [market, pnl, balances] = await Promise.all([
     getTokensMarket(mints),
-    optional(
-      getWalletPnl(wallet, new Set(mints)),
-      "CoinGecko's trade history for this wallet didn't load this time, so what the coins cost is left out. Reload in a minute to include it.",
-      notes,
-    ),
+    optional(getWalletPnl(wallet), PNL_FAILED, notes),
     optional(getWalletBalances(wallet), "CoinGecko's wallet balances didn't load this time, so values come from last traded prices.", notes),
   ]);
   const optionalFailed = notes.length > 0;
@@ -43,14 +42,23 @@ export async function autopsy(wallet: string, now = Date.now()): Promise<Autopsy
   }
   const checked = accounts.filter((a) => !unchecked.has(a.mint));
 
-  const pnlKnown = pnl !== null;
+  // A coin missing from the trade history was never bought only if the whole history was read.
+  const historyRead = pnl?.complete ?? false;
+  const tradeHistory: TradeHistory =
+    cgMode() !== "pro"
+      ? { status: "off", coins: 0 }
+      : notes.includes(PNL_FAILED)
+        ? { status: "failed", coins: 0 }
+        : !pnl
+          ? { status: "none", coins: 0 }
+          : { status: pnl.complete ? "read" : "partial", coins: pnl.tokensTraded };
   const holdings = sortHoldings(
     checked.map((a) =>
       buildHolding(
         a,
         market.markets.get(a.mint) ?? null,
         pnl?.trades.get(a.mint) ?? null,
-        pnlKnown,
+        historyRead,
         balances?.byMint.get(a.mint)?.valueUsd ?? null,
         now,
       ),
@@ -68,13 +76,13 @@ export async function autopsy(wallet: string, now = Date.now()): Promise<Autopsy
     );
   }
   if (cgMode() === "public") notes.push("Running without a CoinGecko API key: trade history and PnL are hidden.");
-  if (pnl && !pnl.complete) notes.push("This wallet traded more tokens than Coroner pages through, so some buy prices may be missing.");
 
   return {
     wallet,
     examinedAt: new Date(now).toISOString(),
     mode: cgMode(),
-    summary: summarize(holdings, pnl?.realizedUsd ?? null, pnlKnown),
+    summary: summarize(holdings, pnl?.realizedUsd ?? null, historyRead),
+    tradeHistory,
     holdings,
     unchecked: unchecked.size,
     complete: unchecked.size === 0 && !optionalFailed,

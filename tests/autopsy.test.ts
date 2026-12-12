@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WalletPnl } from "../lib/market";
 import type { TokenAccount, TokenMarket } from "../lib/types";
 
 // The examination talks to Solana and CoinGecko; here both are replaced so the safety rules can be
@@ -36,7 +37,18 @@ const state = {
   markets: new Map<string, TokenMarket>(),
   failed: [] as string[],
   pnlThrows: false,
+  pnl: null as WalletPnl | null,
 };
+
+const history = (over: Partial<WalletPnl>): WalletPnl => ({
+  tokensTraded: 12,
+  complete: true,
+  realizedUsd: 50,
+  realizedAllUsd: 50,
+  trades: new Map(),
+  receipts: [],
+  ...over,
+});
 
 vi.mock("../lib/solana", () => ({
   getTokenAccounts: async () => ({ accounts: state.accounts, receipt: { endpoint: "rpc", fetchedAt: "", source: "Solana RPC" } }),
@@ -45,7 +57,7 @@ vi.mock("../lib/market", () => ({
   getTokensMarket: async () => ({ markets: state.markets, receipts: [], failed: state.failed }),
   getWalletPnl: async () => {
     if (state.pnlThrows) throw new Error("429");
-    return null;
+    return state.pnl;
   },
   getWalletBalances: async () => null,
 }));
@@ -58,6 +70,7 @@ describe("autopsy safety", () => {
     state.markets = new Map();
     state.failed = [];
     state.pnlThrows = false;
+    state.pnl = null;
   });
 
   it("leaves out coins whose market lookup failed, so they can't be buried", async () => {
@@ -94,5 +107,42 @@ describe("autopsy safety", () => {
     expect(a.holdings[0].status).toBe("dead");
     expect(a.notes.join(" ")).toMatch(/trade history/);
     expect(a.complete).toBe(false);
+  });
+});
+
+describe("autopsy with a trade history", () => {
+  beforeEach(() => {
+    process.env.COINGECKO_API_KEY = "test-key";
+    state.accounts = [account("DEAD")];
+    state.markets = new Map([["DEAD", deadMarket("DEAD")]]);
+    state.failed = [];
+    state.pnlThrows = false;
+  });
+  afterEach(() => {
+    delete process.env.COINGECKO_API_KEY;
+  });
+
+  it("calls a dead coin missing from a fully read history spam, and adds the wallet up", async () => {
+    state.pnl = history({});
+    const a = await autopsy("Wallet", NOW);
+    expect(a.tradeHistory).toEqual({ status: "read", coins: 12 });
+    expect(a.holdings[0].status).toBe("spam");
+    expect(a.summary.realizedUsd).toBe(50);
+  });
+
+  it("keeps it dead, and adds nothing up, when the history was too long to read", async () => {
+    state.pnl = history({ tokensTraded: 58_955, complete: false, realizedUsd: null, realizedAllUsd: 21_814_347 });
+    const a = await autopsy("Bot", NOW);
+    expect(a.tradeHistory).toEqual({ status: "partial", coins: 58_955 });
+    expect(a.holdings[0].status).toBe("dead");
+    expect(a.summary.realizedUsd).toBeNull();
+    expect(a.summary.realResultUsd).toBeNull();
+    expect(a.complete).toBe(true); // nothing failed: a long history is a fact about the wallet
+  });
+
+  it("says when the history didn't load", async () => {
+    state.pnlThrows = true;
+    const a = await autopsy("Wallet", NOW);
+    expect(a.tradeHistory.status).toBe("failed");
   });
 });

@@ -7,7 +7,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { netReturnLamports, packBurials, type BuryItem } from "@/lib/bury";
 import { cleanName, fmtDate, fmtSol, fmtUsd } from "@/lib/classify";
 import { lossRecordCsv, lossRecordFilename } from "@/lib/csv";
-import type { Autopsy, Holding, Status } from "@/lib/types";
+import { TRADE_HISTORY_LIMIT, type Autopsy, type Holding, type Status } from "@/lib/types";
 import { ConnectButton, short } from "./connect-button";
 import { DataByCoinGecko } from "./site-chrome";
 import { useBurial, type BurialState } from "./use-burial";
@@ -244,6 +244,21 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
 
 const BURYABLE_STATUSES: ReadonlySet<Status> = new Set(["dead", "spam", "empty"]);
 
+/** Why the money lines are missing, in one plain sentence. */
+function noCostReason(a: Autopsy): string {
+  const h = a.tradeHistory;
+  switch (h?.status) {
+    case "off":
+      return "Coroner reads purchase prices from CoinGecko's wallet data, part of its paid API. This copy is running on the free public API, so it can show what died and why, but not what it cost.";
+    case "partial":
+      return `This wallet has traded ${h.coins.toLocaleString("en-US")} different coins. Coroner adds up a trade history only when it can read all of it (up to ${TRADE_HISTORY_LIMIT.toLocaleString("en-US")} coins), so it shows what died and why, but not what it cost. Wallets that trade this much are usually bots.`;
+    case "failed":
+      return "CoinGecko's trade history for this wallet didn't load this time. Reload in a minute to see what the coins cost.";
+    default:
+      return "CoinGecko has no trading record for this wallet, so what its coins cost is unknown. They may have arrived as transfers or airdrops.";
+  }
+}
+
 function Ledger({ a }: { a: Autopsy }) {
   const s = a.summary;
   if (s.realizedUsd === null || s.costHeldUsd === null || s.realResultUsd === null) {
@@ -253,11 +268,7 @@ function Ledger({ a }: { a: Autopsy }) {
           <div className="sheet-body p-5">
             <p className="label">The real result</p>
             <p className="mt-2 font-display text-[26px] leading-tight">What these coins cost: not on record.</p>
-            <p className="mt-2 max-w-[56ch] text-[14.5px] leading-relaxed text-ink-soft">
-              {a.mode === "public"
-                ? "Coroner reads purchase prices from CoinGecko's wallet data, part of its paid API. This copy is running on the free public API, so it can show what died and why, but not what it cost."
-                : "CoinGecko has no trading record for this wallet, so what its coins cost is unknown. They may have arrived as transfers or airdrops."}
-            </p>
+            <p className="mt-2 max-w-[56ch] text-[14.5px] leading-relaxed text-ink-soft">{noCostReason(a)}</p>
             <p className="mt-3 font-mono text-[14px]">
               Could sell for today: <strong>{fmtUsd(s.valueHeldUsd)}</strong>
             </p>
@@ -295,6 +306,9 @@ function Ledger({ a }: { a: Autopsy }) {
           <p className="mt-3 text-[13.5px] leading-relaxed text-ink-soft">
             Realized profit alone says {fmtUsd(s.realizedUsd, { signed: true })}.{" "}
             {unsold > 0.005 ? <>Counting the coins never sold changes that by {fmtUsd(-unsold, { signed: true })}, and {fmtUsd(s.costDeadUsd)} of it went into coins that are now dead.</> : null}
+          </p>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
+            From CoinGecko&apos;s record of every coin this wallet traded. SOL, stablecoins and staked SOL are left out: money moved in from an exchange has no buy price on record, so spending it would count as profit.
           </p>
         </div>
       </div>

@@ -1,7 +1,8 @@
 // Typed wrappers around the CoinGecko onchain endpoints Coroner uses.
 
+import { BASE_MINTS } from "./base-mints";
 import { cgGet, cgMode, num, type Fetched } from "./cg";
-import type { LaunchpadInfo, Receipt, TokenMarket, TokenTrades } from "./types";
+import { TRADE_HISTORY_LIMIT, type LaunchpadInfo, type Receipt, type TokenMarket, type TokenTrades } from "./types";
 
 const NET = "solana";
 
@@ -136,61 +137,78 @@ interface PnlResponse {
   };
 }
 
+/** The most records CoinGecko returns per page. */
+const PNL_PAGE = 300;
+
 export interface WalletPnl {
-  realizedUsd: number | null;
-  unrealizedUsd: number | null;
+  /** Different coins the wallet has traded on Solana, by CoinGecko's count. */
   tokensTraded: number;
-  trades: Map<string, TokenTrades>;
+  /**
+   * Every coin's record was read. Only then does a missing record mean the wallet never bought a coin,
+   * and only then can the records be added up: CoinGecko lists them most profitable first, so a partial
+   * read would leave out the losers.
+   */
   complete: boolean;
+  /** Realized profit or loss on every coin except SOL, dollars and staked SOL. Null unless complete. */
+  realizedUsd: number | null;
+  /** CoinGecko's own total for the wallet, SOL and dollars included. */
+  realizedAllUsd: number | null;
+  trades: Map<string, TokenTrades>;
   receipts: Receipt[];
 }
 
-/** Pages through the wallet's PnL until it has every mint in `want` (or hits the page cap). */
-export async function getWalletPnl(owner: string, want: Set<string>, maxPages = 6): Promise<WalletPnl | null> {
-  const trades = new Map<string, TokenTrades>();
-  const receipts: Receipt[] = [];
-  let first: PnlResponse["data"]["attributes"] | null = null;
-  let complete = false;
-  for (let page = 1; page <= maxPages; page++) {
-    const r = await cgGet<PnlResponse>(`/onchain/wallets/${owner}/pnl?networks=${NET}&per_page=300&page=${page}`, {
-      ttl: 600,
-      proOnly: true,
-    });
-    if (!r) return page === 1 ? null : { ...summarize(first!), trades, complete, receipts };
-    receipts.push(r.receipt);
-    const attrs = r.data.data.attributes;
-    if (!first) first = attrs;
-    for (const s of attrs.token_stats ?? []) {
-      trades.set(s.address, {
-        mint: s.address,
-        avgBuyUsd: num(s.average_buy_price_usd),
-        boughtAmount: num(s.total_buy_token_amount) ?? 0,
-        soldAmount: num(s.total_sell_token_amount) ?? 0,
-        buyUsd: num(s.total_buy_usd) ?? 0,
-        sellUsd: num(s.total_sell_usd) ?? 0,
-        realizedUsd: num(s.realized_pnl_usd),
-        unrealizedUsd: num(s.unrealized_pnl_usd),
-        buyCount: s.total_buy_count ?? 0,
-        sellCount: s.total_sell_count ?? 0,
-      });
-    }
-    const gotAll = [...want].every((m) => trades.has(m));
-    const lastPage = (attrs.token_stats?.length ?? 0) < 300;
-    if (lastPage) {
-      complete = true;
-      break;
-    }
-    if (gotAll) break;
-  }
-  return { ...summarize(first!), trades, complete, receipts };
+function toTrades(s: PnlStat): TokenTrades {
+  return {
+    mint: s.address,
+    avgBuyUsd: num(s.average_buy_price_usd),
+    boughtAmount: num(s.total_buy_token_amount) ?? 0,
+    soldAmount: num(s.total_sell_token_amount) ?? 0,
+    buyUsd: num(s.total_buy_usd) ?? 0,
+    sellUsd: num(s.total_sell_usd) ?? 0,
+    realizedUsd: num(s.realized_pnl_usd),
+    unrealizedUsd: num(s.unrealized_pnl_usd),
+    buyCount: s.total_buy_count ?? 0,
+    sellCount: s.total_sell_count ?? 0,
+  };
+}
 
-  function summarize(a: PnlResponse["data"]["attributes"]) {
-    return {
-      realizedUsd: num(a?.total_realized_pnl_usd),
-      unrealizedUsd: num(a?.total_unrealized_pnl_usd),
-      tokensTraded: a?.total_tokens ?? 0,
-    };
+/**
+ * Reads a wallet's trade history from CoinGecko. The first page says how many coins it covers; a
+ * history of up to TRADE_HISTORY_LIMIT coins is then read in full, a longer one (a bot, usually) is
+ * left at the first page and marked incomplete.
+ */
+export async function getWalletPnl(owner: string): Promise<WalletPnl | null> {
+  const path = (page: number) => `/onchain/wallets/${owner}/pnl?networks=${NET}&per_page=${PNL_PAGE}&page=${page}`;
+  const first = await cgGet<PnlResponse>(path(1), { ttl: 600, proOnly: true });
+  if (!first) return null;
+  const head = first.data.data.attributes;
+  const tokensTraded = head.total_tokens ?? 0;
+  const stats = [...(head.token_stats ?? [])];
+  const receipts = [first.receipt];
+  const complete = tokensTraded <= TRADE_HISTORY_LIMIT;
+  const pages = Math.ceil(tokensTraded / PNL_PAGE);
+  if (complete && pages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: pages - 1 }, (_, i) => cgGet<PnlResponse>(path(i + 2), { ttl: 600, proOnly: true })),
+    );
+    for (const r of rest) {
+      if (!r) throw new Error("CoinGecko left out a page of this wallet's trade history");
+      receipts.push(r.receipt);
+      stats.push(...(r.data.data.attributes.token_stats ?? []));
+    }
   }
+  const trades = new Map<string, TokenTrades>();
+  for (const s of stats) trades.set(s.address, toTrades(s));
+  let realized = 0;
+  for (const t of trades.values()) if (!BASE_MINTS.has(t.mint)) realized += t.realizedUsd ?? 0;
+  return {
+    tokensTraded,
+    complete,
+    realizedUsd: complete ? realized : null,
+    realizedAllUsd: num(head.total_realized_pnl_usd),
+    trades,
+    receipts,
+  };
 }
 
 // ---- Wallet balances (Analyst plan, Solana since Dec 1 2026) ---------------------------------------

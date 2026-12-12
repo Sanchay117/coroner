@@ -12,7 +12,7 @@ export async function holderLine(wallet: string, cert: Certificate): Promise<Hol
   const held = accounts.filter((a) => a.amountRaw !== "0");
   if (held.length === 0) return null;
   const amount = held.reduce((s, a) => s + a.uiAmount, 0);
-  const pnl = await getWalletPnl(wallet, new Set([cert.mint])).catch(() => null);
+  const pnl = await getWalletPnl(wallet).catch(() => null);
   const trades = pnl?.trades.get(cert.mint) ?? null;
   const paid = held.reduce<number | null>((s, a) => {
     const c = costHeld(a, trades);

@@ -1,5 +1,6 @@
 // Decides, in plain rules a judge can read, whether each token is alive, dying, dead or spam.
 
+import { BASE_MINTS } from "./base-mints";
 import type { Holding, Status, Summary, TokenAccount, TokenMarket, TokenTrades } from "./types";
 import { BURYABLE } from "./types";
 
@@ -89,7 +90,11 @@ export function cleanName(s: string | null | undefined): string {
     .trim();
 }
 
-export function classify(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, pnlKnown: boolean, now = Date.now()): Verdict {
+/**
+ * `historyRead` means Coroner read the wallet's whole trade history, so a coin with no record there was
+ * never bought. With only part of the history, a missing record proves nothing.
+ */
+export function classify(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, historyRead: boolean, now = Date.now()): Verdict {
   if (a.frozen) return { status: "frozen", reason: "Frozen by the token's creator. Nothing can move, burn or close it." };
   if (a.decimals === 0) return { status: "nft", reason: "A collectible (no decimals). Coroner leaves these alone." };
   if (a.amountRaw === "0") {
@@ -122,7 +127,8 @@ export function classify(a: TokenAccount, m: TokenMarket | null, t: TokenTrades 
   if (copycat && (v.status === "dead" || v.status === "dying")) {
     return { status: "spam", reason: `A copycat: its name hides an invisible character so it passes for ${cleanName(m?.symbol) || "a real token"}. ${v.reason}` };
   }
-  if (v.status === "dead" && pnlKnown && (!t || t.buyCount === 0)) {
+  const neverBought = t ? t.buyCount === 0 : historyRead;
+  if (v.status === "dead" && neverBought) {
     return { status: "spam", reason: `CoinGecko has no record of this wallet buying it. ${v.reason}` };
   }
   if (copycat && v.status === "alive") {
@@ -149,8 +155,8 @@ export function costHeld(a: TokenAccount, t: TokenTrades | null): number | null 
 
 const WORTHLESS: ReadonlySet<Status> = new Set(["dead", "spam", "frozen", "empty"]);
 
-export function buildHolding(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, pnlKnown: boolean, balanceValue: number | null, now = Date.now()): Holding {
-  const v = classify(a, m, t, pnlKnown, now);
+export function buildHolding(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, historyRead: boolean, balanceValue: number | null, now = Date.now()): Holding {
+  const v = classify(a, m, t, historyRead, now);
   const marketValue = balanceValue ?? (m?.priceUsd != null ? m.priceUsd * a.uiAmount : null);
   return {
     ...a,
@@ -166,7 +172,12 @@ export function buildHolding(a: TokenAccount, m: TokenMarket | null, t: TokenTra
   };
 }
 
-export function summarize(holdings: Holding[], realizedUsd: number | null, pnlKnown: boolean): Summary {
+/**
+ * Adds up a wallet. The money lines (realized, paid, real result) appear only when the whole trade
+ * history was read (`historyRead`); SOL, dollars and staked SOL are left out of them, since money that
+ * arrives from elsewhere has no buy on record.
+ */
+export function summarize(holdings: Holding[], realizedUsd: number | null, historyRead: boolean): Summary {
   const counts = { alive: 0, dying: 0, dead: 0, spam: 0, empty: 0, frozen: 0, nft: 0 } as Record<Status, number>;
   let costHeldUsd = 0;
   let costDeadUsd = 0;
@@ -175,25 +186,25 @@ export function summarize(holdings: Holding[], realizedUsd: number | null, pnlKn
   let buryableAccounts = 0;
   for (const h of holdings) {
     counts[h.status]++;
-    if (h.status === "nft") continue;
+    if (h.buryable) {
+      reclaimableLamports += h.lamports;
+      buryableAccounts++;
+    }
+    if (h.status === "nft" || BASE_MINTS.has(h.mint)) continue;
     valueHeldUsd += h.sellableUsd;
     if (h.costHeldUsd !== null) {
       costHeldUsd += h.costHeldUsd;
       if (WORTHLESS.has(h.status)) costDeadUsd += h.costHeldUsd;
     }
-    if (h.buryable) {
-      reclaimableLamports += h.lamports;
-      buryableAccounts++;
-    }
   }
   return {
     tokens: holdings.length,
     counts,
-    realizedUsd: pnlKnown ? realizedUsd : null,
-    costHeldUsd: pnlKnown ? costHeldUsd : null,
-    costDeadUsd: pnlKnown ? costDeadUsd : null,
+    realizedUsd: historyRead ? realizedUsd : null,
+    costHeldUsd: historyRead ? costHeldUsd : null,
+    costDeadUsd: historyRead ? costDeadUsd : null,
     valueHeldUsd,
-    realResultUsd: pnlKnown && realizedUsd !== null ? realizedUsd + valueHeldUsd - costHeldUsd : null,
+    realResultUsd: historyRead && realizedUsd !== null ? realizedUsd + valueHeldUsd - costHeldUsd : null,
     reclaimableLamports,
     buryableAccounts,
   };

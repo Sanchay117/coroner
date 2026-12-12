@@ -52,12 +52,12 @@ export function lossRecordCsv(a: Autopsy): string {
     [],
     ["Wallet", a.wallet],
     ["Examined (UTC)", a.examinedAt],
-    ["Realized profit or loss, all coins (USD)", s.realizedUsd],
+    ["Realized profit or loss (USD)", s.realizedUsd],
     ["Paid for coins still held (USD)", s.costHeldUsd],
     ["Of which now dead or spam (USD)", s.costDeadUsd],
     ["Could sell for today (USD)", s.valueHeldUsd],
     ["Real result (USD)", s.realResultUsd],
-    ["Note", "Data by CoinGecko API. Not tax advice."],
+    ["Note", "Totals leave out SOL, stablecoins and staked SOL. Data by CoinGecko API. Not tax advice."],
   ];
   return [HEADERS, ...rows, ...footer].map((r) => r.map(cell).join(",")).join("\n") + "\n";
 }

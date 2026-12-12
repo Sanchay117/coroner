@@ -58,9 +58,15 @@ describe("classify", () => {
   it("calls an unknown token dead", () => {
     expect(classify(acct(), null, null, false, NOW).status).toBe("dead");
   });
-  it("calls a dead token the wallet never bought spam, but only when PnL is known", () => {
+  it("calls a dead token the wallet never bought spam, but only when the whole history was read", () => {
     expect(classify(acct(), market({ lastTradeAt: daysAgo(90) }), null, true, NOW).status).toBe("spam");
+    // Only part of the history read: a missing record proves nothing.
     expect(classify(acct(), market({ lastTradeAt: daysAgo(90) }), null, false, NOW).status).toBe("dead");
+  });
+  it("trusts a coin's own record showing no buys, even in a partly read history", () => {
+    const received: TokenTrades = { ...bought, buyCount: 0, boughtAmount: 0, avgBuyUsd: null };
+    expect(classify(acct(), market({ lastTradeAt: daysAgo(90) }), received, false, NOW).status).toBe("spam");
+    expect(classify(acct(), market({ lastTradeAt: daysAgo(90) }), bought, false, NOW).status).toBe("dead");
   });
   it("leaves empty, frozen and collectible accounts in their own groups", () => {
     expect(classify(acct({ amountRaw: "0", uiAmount: 0 }), market(), null, true, NOW).status).toBe("empty");
@@ -107,6 +113,16 @@ describe("value and loss", () => {
     expect(s.costDeadUsd).toBe(500);
     expect(s.realResultUsd).toBeCloseTo(212 + 2 - 502);
     expect(s.buryableAccounts).toBe(1);
+  });
+
+  it("leaves SOL and dollars out of what the coins held cost and could sell for", () => {
+    const usdcT: TokenTrades = { ...bought, mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", avgBuyUsd: 1, boughtAmount: 500, soldAmount: 0 };
+    const usdc = buildHolding(acct({ mint: usdcT.mint, uiAmount: 500 }), market({ mint: usdcT.mint, priceUsd: 1, liquidityUsd: 50_000_000 }), usdcT, true, null, NOW);
+    expect(usdc.status).toBe("alive");
+    const s = summarize([usdc], 0, true);
+    expect(s.valueHeldUsd).toBe(0);
+    expect(s.costHeldUsd).toBe(0);
+    expect(s.counts.alive).toBe(1);
   });
 
   it("hides the loss lines when PnL is unknown instead of guessing", () => {
