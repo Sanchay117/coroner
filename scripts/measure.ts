@@ -9,17 +9,12 @@
 //   pnpm tsx scripts/measure.ts <out.json> @wallets.txt      (one wallet per line)
 //   pnpm tsx scripts/measure.ts <out.json> --retry-failed    (examine again the wallets that failed)
 
+import "./env";
 import { readFileSync, writeFileSync } from "node:fs";
 import { autopsy } from "../lib/autopsy";
 import { BASE_MINTS } from "../lib/base-mints";
 import { cgMode } from "../lib/cg";
 import { getWalletPnl } from "../lib/market";
-
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  // no local settings: public mode
-}
 
 interface Row {
   wallet: string;

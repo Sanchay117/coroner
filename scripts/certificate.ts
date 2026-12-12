@@ -1,5 +1,6 @@
 // Prints death certificates: pnpm tsx scripts/certificate.ts <mint> [<mint> ...]
 // Or pass --from-wallet <address> [n] to certify the first n dead tokens of a wallet.
+import "./env";
 import { autopsy } from "../lib/autopsy";
 import { certificateFor } from "../lib/certificate";
 import { fmtDate, fmtUsd } from "../lib/classify";

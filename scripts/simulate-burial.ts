@@ -3,6 +3,7 @@
 //
 //   pnpm tsx scripts/simulate-burial.ts <wallet> [maxItems]
 
+import "./env";
 import { PublicKey } from "@solana/web3.js";
 import { autopsy } from "../lib/autopsy";
 import { netReturnLamports, packBurials, type BuryItem } from "../lib/bury";

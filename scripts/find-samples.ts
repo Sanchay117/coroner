@@ -5,16 +5,11 @@
 //
 //   pnpm tsx scripts/find-samples.ts <out.txt> [pools=8] [candidates=150] [minAccounts=5] [maxAccounts=400]
 
+import "./env";
 import { writeFileSync } from "node:fs";
 import { cgGet } from "../lib/cg";
 import { rpc, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "../lib/solana";
 import { TRADE_HISTORY_LIMIT } from "../lib/types";
-
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  // no local settings
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

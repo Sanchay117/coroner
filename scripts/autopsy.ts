@@ -1,4 +1,5 @@
 // Runs an autopsy from the command line: pnpm tsx scripts/autopsy.ts <wallet> [--json]
+import "./env";
 import { autopsy } from "../lib/autopsy";
 import { fmtSol, fmtUsd } from "../lib/classify";
 

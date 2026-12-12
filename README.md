@@ -100,6 +100,7 @@ pnpm tsx scripts/certificate.ts <mint>           # one death certificate
 pnpm tsx scripts/simulate-burial.ts <wallet>     # build and simulate a wallet's burial on mainnet
 pnpm tsx scripts/find-samples.ts <out.txt>       # recent buyers of trending coins whose history can be read
 pnpm tsx scripts/measure.ts <out.json> @<out.txt>  # examine them all and add up the results
+pnpm tsx scripts/measure.ts <out.json> --retry-failed  # re-examine only the wallets that failed (a busy RPC)
 ```
 
 Stack: Next.js 16 (App Router, Cache Components), React 19, Tailwind 4, `@solana/web3.js`, `@solana/spl-token`, Solana wallet adapter. Fonts: Gloock, Public Sans, Courier Prime.
