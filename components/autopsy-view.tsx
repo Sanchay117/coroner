@@ -308,7 +308,20 @@ function Ledger({ a }: { a: Autopsy }) {
               </tr>
             </tbody>
           </table>
-          {leftOut.length > 0 && <p className="mt-1 text-right font-mono text-[12.5px] text-ink-faint">Not counted, no buy on record: {leftOut.join(" · ")}</p>}
+          {leftOut.length > 0 && (
+            <p className="mt-1 text-right font-mono text-[12.5px] text-ink-faint">
+              Not counted, no buy on record:{" "}
+              {leftOut.map((x, i) => (
+                <span key={i}>
+                  {i > 0 && " "}
+                  <span className="whitespace-nowrap">
+                    {i > 0 && "· "}
+                    {x}
+                  </span>
+                </span>
+              ))}
+            </p>
+          )}
           <p className="mt-3 text-[13.5px] leading-relaxed text-ink-soft">
             Realized profit alone says {fmtUsd(s.realizedUsd, { signed: true })}.{" "}
             {unsold > 0.005 ? (
@@ -420,9 +433,14 @@ function TagGrid({
                 {h.market?.lastTradeAt && <> · last trade {fmtDate(h.market.lastTradeAt)}</>}
               </p>
               <p className="mt-0.5 font-mono text-[12px] text-ink-soft">
-                {h.status !== "empty" && <>liquidity {fmtUsd(h.market?.liquidityUsd)}</>}
-                {h.costHeldUsd !== null && <> · paid {fmtUsd(h.costHeldUsd)}</>}
-                {h.status === "empty" && <>deposit {fmtSol(h.lamports)} SOL</>}
+                {h.status === "empty" ? (
+                  <>deposit {fmtSol(h.lamports)} SOL</>
+                ) : (
+                  <>
+                    liquidity {fmtUsd(h.market?.liquidityUsd)}
+                    {h.costHeldUsd !== null && <> · paid {fmtUsd(h.costHeldUsd)}</>}
+                  </>
+                )}
               </p>
               {h.status !== "empty" && (
                 <Link href={`/c/${h.mint}?w=${wallet}`} className="link mt-2 inline-block text-[12.5px] font-semibold" prefetch={false}>
