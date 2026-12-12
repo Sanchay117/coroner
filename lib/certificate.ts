@@ -269,8 +269,8 @@ export function writeCertificate(input: Inputs): Certificate {
     if (info.mintAuthority && info.mintAuthority !== "no") complications.push({ text: "Its creator can still mint more of it.", receipt: r });
     if (info.freezeAuthority && info.freezeAuthority !== "no") complications.push({ text: "Its creator can freeze holders' coins.", receipt: r });
     if (info.developerHoldingPct !== null && info.developerHoldingPct >= 10)
-      complications.push({ text: `The developer still holds ${info.developerHoldingPct.toFixed(1)}% of the supply.`, receipt: r });
-    if (info.top10Pct !== null && info.top10Pct >= 50) complications.push({ text: `The top 10 wallets hold ${info.top10Pct.toFixed(1)}% of the supply.`, receipt: r });
+      complications.push({ text: `The developer still holds ${fmtPct(info.developerHoldingPct / 100)} of the supply.`, receipt: r });
+    if (info.top10Pct !== null && info.top10Pct >= 50) complications.push({ text: `The top 10 wallets hold ${fmtPct(info.top10Pct / 100)} of the supply.`, receipt: r });
     if (info.gtScore !== null && info.gtScore < 30) complications.push({ text: `GeckoTerminal trust score ${Math.round(info.gtScore)} out of 100.`, receipt: r });
   }
 
@@ -324,7 +324,7 @@ function collectFindings(x: Inputs, candles: Candle[], busiest: Candle | null, b
     });
   }
 
-  // A copycat: made to pass for another coin, from birth.
+  // A copycat: looks like another coin from birth. Described by what the data shows, never by intent.
   if (copycatNote(m)) {
     const real = m.lookalike;
     const REAL = real ? `${real.name} (${real.symbol.toUpperCase()})` : null;
@@ -332,7 +332,7 @@ function collectFindings(x: Inputs, candles: Candle[], busiest: Candle | null, b
       code: "copycat",
       title: "A copycat",
       detail: real
-        ? `Made to pass for ${REAL}, one of Solana's top coins. CoinGecko doesn't list this token as that coin, so anyone who bought it for ${real.name} got a different coin.`
+        ? `It uses the symbol of ${REAL}, one of Solana's top coins, but CoinGecko doesn't list this token as that coin. Anyone who bought it as ${real.name} got a different coin.`
         : `Its name hides invisible characters so it looks like ${shownSymbol(m.symbol) || "a real token"} in a wallet. Anyone who bought it for the real one got a different coin.`,
       line: real ? `A copycat of ${REAL}: a different coin with the same symbol` : "A copycat: its name hides invisible characters",
       onset: bornAt,

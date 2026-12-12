@@ -26,5 +26,8 @@ export const SAMPLES: Sample[] = [
   },
 ];
 
-/** Coins whose certificates the home page shows. */
-export const SHOWCASE_MINTS: string[] = ["APYBzNFtLpxvGERvU1iUU6VT72ns7fvnnTcnpoV5pump"];
+/**
+ * Coins whose certificates the home page shows. AutoFlow AI: $1.72M traded on its first and only day,
+ * then $1.33 of liquidity left. Dead by liquidity, so a stray trade can't bring it back to life.
+ */
+export const SHOWCASE_MINTS: string[] = ["6wSeq7J1Ha8aCkNfyGyhD39dPVyRTHfjzD8fj898yFyy"];
