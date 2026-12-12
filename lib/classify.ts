@@ -1,0 +1,183 @@
+// Decides, in plain rules a judge can read, whether each token is alive, dying, dead or spam.
+
+import type { Holding, Status, Summary, TokenAccount, TokenMarket, TokenTrades } from "./types";
+import { BURYABLE } from "./types";
+
+/** The thresholds behind every verdict. Shown on the site so nobody has to guess. */
+export const RULES = {
+  /** No trade in this many days: dead. */
+  deadDays: 30,
+  /** Less than this much liquidity across all of the token's pools: dead. */
+  deadLiquidityUsd: 100,
+  /** No trade in this many days: dying. */
+  dyingDays: 7,
+  /** Less than this much liquidity: dying. */
+  dyingLiquidityUsd: 5000,
+} as const;
+
+const DAY = 86_400_000;
+
+export function fmtUsd(n: number | null | undefined, opts: { signed?: boolean } = {}): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "unknown";
+  const sign = n < 0 ? "-" : opts.signed && n > 0 ? "+" : "";
+  const a = Math.abs(n);
+  const body =
+    a >= 1e9 ? `${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(a / 1e6).toFixed(2)}M` : a >= 1e4 ? `${Math.round(a).toLocaleString("en-US")}` : a >= 1 ? a.toFixed(2) : a === 0 ? "0" : a >= 0.01 ? a.toFixed(2) : "<0.01";
+  return `${sign}$${body}`;
+}
+
+export function fmtSol(lamports: number): string {
+  const sol = lamports / 1e9;
+  return sol >= 1 ? sol.toFixed(3) : sol.toFixed(5);
+}
+
+export function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return "unknown";
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+function fmtSpan(days: number): string {
+  if (days >= 730) return `${Math.floor(days / 365)} years`;
+  if (days >= 60) return `${Math.floor(days / 30)} months`;
+  if (days >= 2) return `${Math.floor(days)} days`;
+  return "a day";
+}
+
+export interface Verdict {
+  status: Status;
+  reason: string;
+}
+
+// Hangul fillers, zero-width marks, braille blank and similar: characters that render as nothing.
+const INVISIBLE = /[­͏ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁤⠀ㅤ﻿ﾠ]/u;
+
+/** Copycat tokens pad a famous name with invisible characters so it looks identical in a wallet. */
+export function isImpostor(m: TokenMarket | null): boolean {
+  return Boolean(m && (INVISIBLE.test(m.name ?? "") || INVISIBLE.test(m.symbol ?? "")));
+}
+
+export function cleanName(s: string | null | undefined): string {
+  return (s ?? "").replace(new RegExp(INVISIBLE.source, "gu"), "").trim();
+}
+
+export function classify(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, pnlKnown: boolean, now = Date.now()): Verdict {
+  if (a.frozen) return { status: "frozen", reason: "Frozen by the token's creator. Nothing can move, burn or close it." };
+  if (a.decimals === 0) return { status: "nft", reason: "A collectible (no decimals). Coroner leaves these alone." };
+  if (a.amountRaw === "0") {
+    return { status: "empty", reason: `You hold none of it, but the empty account still locks ${fmtSol(a.lamports)} SOL.` };
+  }
+  if (a.isNative) return { status: "alive", reason: "Wrapped SOL. Unwrap it in your wallet." };
+
+  let v: Verdict;
+  if (!m) {
+    v = { status: "dead", reason: "No trading pool on any exchange CoinGecko tracks." };
+  } else {
+    const days = m.lastTradeAt ? (now - Date.parse(m.lastTradeAt)) / DAY : null;
+    const liq = m.liquidityUsd;
+    if (days === null && (liq === null || liq < RULES.deadLiquidityUsd)) {
+      v = { status: "dead", reason: "No recorded trades and no liquidity." };
+    } else if (days !== null && days >= RULES.deadDays) {
+      v = { status: "dead", reason: `No trades for ${fmtSpan(days)}. Last trade ${fmtDate(m.lastTradeAt)}.` };
+    } else if (liq !== null && liq < RULES.deadLiquidityUsd) {
+      v = { status: "dead", reason: `Only ${fmtUsd(liq)} of liquidity left across all its pools.` };
+    } else if (liq !== null && liq < RULES.dyingLiquidityUsd) {
+      v = { status: "dying", reason: `Only ${fmtUsd(liq)} of liquidity left. Selling more than a little will crash the price.` };
+    } else if (days !== null && days >= RULES.dyingDays) {
+      v = { status: "dying", reason: `Going quiet: no trades for ${fmtSpan(days)}.` };
+    } else {
+      v = { status: "alive", reason: `${fmtUsd(liq)} of liquidity and still trading.` };
+    }
+  }
+
+  const copycat = isImpostor(m);
+  if (copycat && (v.status === "dead" || v.status === "dying")) {
+    return { status: "spam", reason: `A copycat: its name hides an invisible character so it passes for ${cleanName(m?.symbol) || "a real token"}. ${v.reason}` };
+  }
+  if (v.status === "dead" && pnlKnown && (!t || t.buyCount === 0)) {
+    return { status: "spam", reason: `CoinGecko has no record of this wallet buying it. ${v.reason}` };
+  }
+  if (copycat && v.status === "alive") {
+    return { status: "alive", reason: `Still trading, but its name hides an invisible character, a trick copycats use. ${v.reason}` };
+  }
+  return v;
+}
+
+const NO_VALUE: ReadonlySet<Status> = new Set(["dead", "spam", "frozen", "empty", "nft"]);
+
+/** The most a sale could bring back: paper value, capped at half the pool liquidity (the quote side). */
+export function sellable(status: Status, valueUsd: number | null, liquidityUsd: number | null): number {
+  if (NO_VALUE.has(status) || valueUsd === null) return 0;
+  if (liquidityUsd === null) return valueUsd;
+  return Math.max(0, Math.min(valueUsd, liquidityUsd / 2));
+}
+
+/** What the wallet paid, at its average buy price, for the tokens it still holds. */
+export function costHeld(a: TokenAccount, t: TokenTrades | null): number | null {
+  if (!t || t.avgBuyUsd === null) return null;
+  const netBought = Math.max(t.boughtAmount - t.soldAmount, 0);
+  return Math.min(a.uiAmount, netBought) * t.avgBuyUsd;
+}
+
+const WORTHLESS: ReadonlySet<Status> = new Set(["dead", "spam", "frozen", "empty"]);
+
+export function buildHolding(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, pnlKnown: boolean, balanceValue: number | null, now = Date.now()): Holding {
+  const v = classify(a, m, t, pnlKnown, now);
+  const marketValue = balanceValue ?? (m?.priceUsd != null ? m.priceUsd * a.uiAmount : null);
+  return {
+    ...a,
+    market: m,
+    trades: t,
+    valueUsd: marketValue,
+    sellableUsd: sellable(v.status, marketValue, m?.liquidityUsd ?? null),
+    impostor: isImpostor(m),
+    costHeldUsd: costHeld(a, t),
+    status: v.status,
+    reason: v.reason,
+    buryable: BURYABLE.has(v.status) && !a.closeBlocker,
+  };
+}
+
+export function summarize(holdings: Holding[], realizedUsd: number | null, pnlKnown: boolean): Summary {
+  const counts = { alive: 0, dying: 0, dead: 0, spam: 0, empty: 0, frozen: 0, nft: 0 } as Record<Status, number>;
+  let costHeldUsd = 0;
+  let costDeadUsd = 0;
+  let valueHeldUsd = 0;
+  let reclaimableLamports = 0;
+  let buryableAccounts = 0;
+  for (const h of holdings) {
+    counts[h.status]++;
+    if (h.status === "nft") continue;
+    valueHeldUsd += h.sellableUsd;
+    if (h.costHeldUsd !== null) {
+      costHeldUsd += h.costHeldUsd;
+      if (WORTHLESS.has(h.status)) costDeadUsd += h.costHeldUsd;
+    }
+    if (h.buryable) {
+      reclaimableLamports += h.lamports;
+      buryableAccounts++;
+    }
+  }
+  return {
+    tokens: holdings.length,
+    counts,
+    realizedUsd: pnlKnown ? realizedUsd : null,
+    costHeldUsd: pnlKnown ? costHeldUsd : null,
+    costDeadUsd: pnlKnown ? costDeadUsd : null,
+    valueHeldUsd,
+    realResultUsd: pnlKnown && realizedUsd !== null ? realizedUsd + valueHeldUsd - costHeldUsd : null,
+    reclaimableLamports,
+    buryableAccounts,
+  };
+}
+
+const ORDER: Record<Status, number> = { dead: 0, spam: 1, dying: 2, alive: 3, empty: 4, frozen: 5, nft: 6 };
+
+export function sortHoldings(hs: Holding[]): Holding[] {
+  return [...hs].sort(
+    (x, y) =>
+      ORDER[x.status] - ORDER[y.status] ||
+      (y.costHeldUsd ?? 0) - (x.costHeldUsd ?? 0) ||
+      y.sellableUsd - x.sellableUsd ||
+      Date.parse(y.market?.lastTradeAt ?? "1970") - Date.parse(x.market?.lastTradeAt ?? "1970"),
+  );
+}

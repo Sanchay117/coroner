@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { buildHolding, classify, isImpostor, sellable, summarize } from "../lib/classify";
+import type { TokenAccount, TokenMarket, TokenTrades } from "../lib/types";
+
+const NOW = Date.parse("2026-12-12T00:00:00Z");
+const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
+
+function acct(over: Partial<TokenAccount> = {}): TokenAccount {
+  return {
+    account: "Acc1111111111111111111111111111111111111111",
+    mint: "Mint111111111111111111111111111111111111111",
+    program: "token",
+    amountRaw: "1000000",
+    decimals: 6,
+    uiAmount: 1,
+    lamports: 2_039_280,
+    frozen: false,
+    isNative: false,
+    closeBlocker: null,
+    ...over,
+  };
+}
+
+function market(over: Partial<TokenMarket> = {}): TokenMarket {
+  return {
+    mint: "Mint111111111111111111111111111111111111111",
+    name: "Example",
+    symbol: "EX",
+    image: null,
+    priceUsd: 1,
+    liquidityUsd: 50_000,
+    volume24hUsd: 1000,
+    lastTradeAt: daysAgo(0.1),
+    launchpad: null,
+    topPool: null,
+    ...over,
+  };
+}
+
+const bought: TokenTrades = { mint: "Mint111111111111111111111111111111111111111", avgBuyUsd: 2, boughtAmount: 10, soldAmount: 9, buyUsd: 20, sellUsd: 30, realizedUsd: 12, unrealizedUsd: null, buyCount: 2, sellCount: 1 };
+
+describe("classify", () => {
+  it("calls a token alive when it trades and has liquidity", () => {
+    expect(classify(acct(), market(), bought, true, NOW).status).toBe("alive");
+  });
+  it("calls it dead after 30 days without a trade", () => {
+    expect(classify(acct(), market({ lastTradeAt: daysAgo(31) }), bought, true, NOW).status).toBe("dead");
+  });
+  it("calls it dead under $100 of liquidity even if bots still trade", () => {
+    expect(classify(acct(), market({ liquidityUsd: 40 }), bought, true, NOW).status).toBe("dead");
+  });
+  it("calls it dying under $5,000 of liquidity", () => {
+    expect(classify(acct(), market({ liquidityUsd: 2000 }), bought, true, NOW).status).toBe("dying");
+  });
+  it("calls it dying after a week of silence", () => {
+    expect(classify(acct(), market({ lastTradeAt: daysAgo(10) }), bought, true, NOW).status).toBe("dying");
+  });
+  it("calls an unknown token dead", () => {
+    expect(classify(acct(), null, null, false, NOW).status).toBe("dead");
+  });
+  it("calls a dead token the wallet never bought spam, but only when PnL is known", () => {
+    expect(classify(acct(), market({ lastTradeAt: daysAgo(90) }), null, true, NOW).status).toBe("spam");
+    expect(classify(acct(), market({ lastTradeAt: daysAgo(90) }), null, false, NOW).status).toBe("dead");
+  });
+  it("leaves empty, frozen and collectible accounts in their own groups", () => {
+    expect(classify(acct({ amountRaw: "0", uiAmount: 0 }), market(), null, true, NOW).status).toBe("empty");
+    expect(classify(acct({ frozen: true }), market(), null, true, NOW).status).toBe("frozen");
+    expect(classify(acct({ decimals: 0 }), market(), null, true, NOW).status).toBe("nft");
+  });
+  it("spots copycats that hide invisible characters", () => {
+    const fake = market({ symbol: "URMOMㅤ", lastTradeAt: daysAgo(60) });
+    expect(isImpostor(fake)).toBe(true);
+    expect(isImpostor(market({ symbol: "URMOM" }))).toBe(false);
+    expect(classify(acct(), fake, bought, true, NOW).status).toBe("spam");
+  });
+});
+
+describe("value and loss", () => {
+  it("never counts a dead token as worth anything, and caps a thin one at half its liquidity", () => {
+    expect(sellable("dead", 99_000, 0.81)).toBe(0);
+    expect(sellable("dying", 10_000, 3000)).toBe(1500);
+    expect(sellable("alive", 100, 1_000_000)).toBe(100);
+  });
+
+  it("adds the cost of dead bags to realized PnL", () => {
+    const deadT: TokenTrades = { ...bought, mint: "D", avgBuyUsd: 50, boughtAmount: 10, soldAmount: 0, realizedUsd: 0, sellCount: 0 };
+    const dead = buildHolding(acct({ mint: "D", uiAmount: 10, amountRaw: "10000000" }), market({ mint: "D", lastTradeAt: daysAgo(100), priceUsd: 3 }), deadT, true, null, NOW);
+    const live = buildHolding(acct({ mint: "L", uiAmount: 1 }), market({ mint: "L", priceUsd: 2 }), { ...bought, mint: "L" }, true, null, NOW);
+    expect(dead.costHeldUsd).toBe(500);
+    expect(dead.sellableUsd).toBe(0);
+    const s = summarize([dead, live], 212, true);
+    // realized 212 + live worth 2 - (dead cost 500 + live cost 2)
+    expect(s.costDeadUsd).toBe(500);
+    expect(s.realResultUsd).toBeCloseTo(212 + 2 - 502);
+    expect(s.buryableAccounts).toBe(1);
+  });
+
+  it("hides the loss lines when PnL is unknown instead of guessing", () => {
+    const h = buildHolding(acct(), market({ lastTradeAt: daysAgo(100) }), null, false, null, NOW);
+    const s = summarize([h], null, false);
+    expect(s.realResultUsd).toBeNull();
+    expect(s.costDeadUsd).toBeNull();
+  });
+});
