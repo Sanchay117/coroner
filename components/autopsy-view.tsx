@@ -7,6 +7,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { netReturnLamports, packBurials, type BuryItem } from "@/lib/bury";
 import { fmtDate, fmtSol, fmtUsd, shownName, shownSymbol } from "@/lib/classify";
 import { lossRecordCsv, lossRecordFilename } from "@/lib/csv";
+import { SAMPLES } from "@/lib/samples";
 import { TRADE_HISTORY_LIMIT, type Autopsy, type Holding, type Status } from "@/lib/types";
 import { BurialTestBox } from "./burial-test";
 import { ConnectButton, short } from "./connect-button";
@@ -75,6 +76,9 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
   const stuck = a.holdings.filter((h) => h.status === "frozen" || h.status === "nft" || (BURYABLE_STATUSES.has(h.status) && !h.buryable));
   const coins = a.holdings.filter((h) => h.status !== "empty" && h.status !== "nft").length;
   const deadCount = dead.length + spam.length;
+  // A wallet with no token accounts at all: nothing to examine, and with no trades a ledger of zeros says nothing.
+  const holdsNothing = a.holdings.length === 0;
+  const noTrades = a.tradeHistory.status === "none" || (a.tradeHistory.status === "read" && a.tradeHistory.coins === 0);
 
   function toggle(account: string) {
     setSelected((prev) => {
@@ -112,8 +116,17 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
           <span>{new Date(a.examinedAt).toUTCString().replace(" GMT", " UTC")}</span>
         </p>
         <h1 className="mt-3 max-w-[22ch] font-display text-[38px] leading-[1.05] sm:text-[54px]">
-          {deadCount === 0 ? "No dead coins in this wallet." : `${deadCount} of ${coins} coins in this wallet are dead.`}
+          {holdsNothing ? "This wallet holds no coins." : deadCount === 0 ? "No dead coins in this wallet." : `${deadCount} of ${coins} coins in this wallet are dead.`}
         </h1>
+        {holdsNothing && (
+          <p className="mt-3 max-w-[60ch] text-[16.5px] leading-relaxed text-ink-soft">
+            Coroner looks for dead coins, and for empty accounts that still hold a deposit. This wallet has neither
+            {noTrades ? ", and CoinGecko has no trading record for it." : "."}{" "}
+            <Link className="link text-ink" href={`/w/${SAMPLES[0].address}`}>
+              See a wallet full of dead coins
+            </Link>
+          </p>
+        )}
         <p className="mt-3 max-w-[60ch] text-[16.5px] leading-relaxed text-ink-soft">
           {dying.length > 0 && `${dying.length} more ${dying.length === 1 ? "is" : "are"} dying. `}
           {alive.length > 0 && `${alive.length} ${alive.length === 1 ? "is" : "are"} alive. `}
@@ -122,6 +135,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
         </p>
       </section>
 
+      {!(holdsNothing && noTrades) && (
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
         <Ledger a={a} />
         {/* The burial card */}
@@ -188,6 +202,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
           </div>
         </section>
       </div>
+      )}
 
       {a.notes.length > 0 && (
         <div className="mt-6 space-y-1 rounded-[3px] border border-dashed border-rule-strong px-4 py-3 text-[13.5px] text-ink-soft">
@@ -302,11 +317,17 @@ function Ledger({ a }: { a: Autopsy }) {
               </tr>
               <tr className="row">
                 <td className="py-2 pr-3 text-ink-soft">What the coins still held could sell for</td>
-                <td className="py-2 text-right">+{fmtUsd(s.valueBoughtUsd)}</td>
+                <td className="py-2 text-right">
+                  {s.valueBoughtUsd > 0.005 && "+"}
+                  {fmtUsd(s.valueBoughtUsd)}
+                </td>
               </tr>
               <tr className="row">
                 <td className="py-2 pr-3 text-ink-soft">What was paid for the coins still held</td>
-                <td className="py-2 text-right">-{fmtUsd(s.costHeldUsd)}</td>
+                <td className="py-2 text-right">
+                  {s.costHeldUsd > 0.005 && "-"}
+                  {fmtUsd(s.costHeldUsd)}
+                </td>
               </tr>
               <tr>
                 <td className="pt-3 pr-3 font-sans text-[13px] font-bold uppercase tracking-[0.08em]">Real result</td>

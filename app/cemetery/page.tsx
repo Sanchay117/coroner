@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { cachedBurialDeposits } from "@/lib/cached";
 import { fmtSol } from "@/lib/classify";
 import { countFromMemo, REGISTRY } from "@/lib/registry";
+import { SAMPLES } from "@/lib/samples";
 import { getSignatures } from "@/lib/solana";
 
 export const metadata: Metadata = {
@@ -89,6 +90,13 @@ async function Register() {
                 Examine your wallet
               </Link>{" "}
               to make the first.
+            </p>
+            <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ink-soft">
+              No junk coins of your own? Open{" "}
+              <Link className="link text-ink" href={`/w/${SAMPLES[0].address}`}>
+                a sample wallet
+              </Link>{" "}
+              and press <strong className="font-semibold text-ink">Test this burial on Solana</strong>: Solana runs the exact transactions without a signature, and nothing is sent.
             </p>
           </div>
         </div>
