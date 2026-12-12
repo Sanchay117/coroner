@@ -173,7 +173,10 @@ body {
     color: var(--color-ink);
     clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 22px), 0 22px);
     padding: 14px 14px 14px 44px;
-    transition: transform 0.18s var(--ease-out);
+    /* Tags hang from the eyelet, so on hover they swing a little rather than lift. */
+    transition:
+      transform 0.18s var(--ease-out),
+      rotate 0.25s var(--ease-out);
   }
   .tag::before {
     content: "";

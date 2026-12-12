@@ -83,7 +83,7 @@ export function WalletForm({ samples }: { samples: Sample[] }) {
           <ul className="flex flex-wrap gap-3">
             {samples.map((s) => (
               <li key={s.address}>
-                <Link href={`/w/${s.address}`} className="tag block w-[min(100%,300px)] hover:-translate-y-0.5" prefetch={false}>
+                <Link href={`/w/${s.address}`} className="tag block w-[min(100%,300px)] origin-left hover:-rotate-2" prefetch={false}>
                   <span className="block font-mono text-[15px] font-bold leading-tight">{s.label}</span>
                   <span className="mt-1 block text-[12.5px] leading-snug text-ink-soft">{s.note}</span>
                   <span className="mt-1.5 block font-mono text-[12px] text-ink-faint">
