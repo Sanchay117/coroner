@@ -521,7 +521,9 @@ function TagGrid({
   const shown = all ? holdings : holdings.slice(0, 48);
   return (
     <>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* grid-cols-1 caps the phone column at the screen width; left implicit, it grew to fit the
+          longest coin name on one line and the whole page scrolled sideways. */}
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((h) => {
           const isBuried = buried.has(h.account);
           const isEmpty = h.status === "empty";
@@ -542,9 +544,10 @@ function TagGrid({
           const title = (
             <>
               <p className="truncate font-mono text-[16px] font-bold leading-tight">{symbol}</p>
-              <p className="truncate text-[12.5px] text-ink-soft">
-                {name}
-                {h.impostor && <span className="ml-1 font-semibold text-stamp">copycat</span>}
+              {/* Only the name gives way to an ellipsis; the copycat label always shows. */}
+              <p className="flex min-w-0 items-baseline gap-1 text-[12.5px] text-ink-soft">
+                <span className="truncate">{name}</span>
+                {h.impostor && <span className="shrink-0 font-semibold text-stamp">copycat</span>}
               </p>
             </>
           );
