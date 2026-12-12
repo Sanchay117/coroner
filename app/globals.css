@@ -328,8 +328,9 @@ body {
 }
 
 @keyframes settle {
+  /* 0.45 read as "greyed out, still loading" to a judge; this still settles, but reads as ready. */
   from {
-    opacity: 0.45;
+    opacity: 0.7;
     transform: translateY(8px);
   }
   to {

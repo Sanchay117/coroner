@@ -106,7 +106,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-rule">
         <p className="mx-auto max-w-6xl px-4 py-4 text-[12.5px] leading-relaxed text-ink-faint sm:px-6">
-          Not financial or tax advice. Burning a coin is permanent, so Coroner only offers it for coins that have stopped trading. The certificate layout follows the
+          Not financial or tax advice. Burning a coin is permanent, so Coroner only offers it for dead coins, and never ticks one that traded this week. The certificate layout follows the
           WHO international form of medical certificate of cause of death.
         </p>
       </div>

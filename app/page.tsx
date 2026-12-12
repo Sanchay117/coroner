@@ -55,19 +55,22 @@ export default function Home() {
     <>
       <section className="overflow-hidden">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 pb-10 pt-8 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:gap-12 lg:pt-12">
-          <div className="settle">
-            <p className="label flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>For any Solana wallet</span>
-              <span aria-hidden="true">·</span>
-              <DataByCoinGecko className="normal-case tracking-normal" />
-            </p>
-            <h1 className="mt-4 font-display text-[42px] leading-[1.02] tracking-[-0.012em] sm:text-[56px] lg:text-[58px]">
-              Find out what killed your coins.
-              <span className="mt-3 block text-[28px] leading-[1.1] tracking-normal text-ink-soft sm:text-[34px]">Then bury them and get your SOL back.</span>
-            </h1>
-            <p className="mt-5 max-w-[50ch] text-[17px] leading-relaxed text-ink-soft">
-              Paste a wallet. Coroner checks every coin in it against CoinGecko, writes a death certificate for each dead one, and shows what they really cost you.
-            </p>
+          <div>
+            {/* The words settle in; the form never does, so the button never looks disabled on first paint. */}
+            <div className="settle">
+              <p className="label flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>For any Solana wallet</span>
+                <span aria-hidden="true">·</span>
+                <DataByCoinGecko className="normal-case tracking-normal" />
+              </p>
+              <h1 className="mt-4 font-display text-[42px] leading-[1.02] tracking-[-0.012em] sm:text-[56px] lg:text-[58px]">
+                Find out what killed your coins.
+                <span className="mt-3 block text-[28px] leading-[1.1] tracking-normal text-ink-soft sm:text-[34px]">Then bury them and get their SOL deposits back.</span>
+              </h1>
+              <p className="mt-5 max-w-[50ch] text-[17px] leading-relaxed text-ink-soft">
+                Paste a wallet. Coroner checks every coin in it against CoinGecko, writes a death certificate for each dead one, and shows what they really cost you.
+              </p>
+            </div>
             <div className="mt-8">
               <WalletForm samples={SAMPLES} />
             </div>
@@ -135,13 +138,16 @@ export default function Home() {
               </div>
               <dl className="divide-y divide-rule">
                 <Rule term="Dead" stamp="text-ink">
-                  No trade in {RULES.deadDays} days, or under ${RULES.deadLiquidityUsd} of liquidity left across all its pools. Coroner offers to bury these.
+                  No trade in any of its pools for {RULES.deadDays} days, or under ${RULES.deadLiquidityUsd} of liquidity left across all its pools. Coroner offers to bury these, but leaves one that traded in the last {RULES.dyingDays} days unticked.
                 </Rule>
                 <Rule term="Dying" stamp="text-dying">
                   Under ${RULES.dyingLiquidityUsd.toLocaleString("en-US")} of liquidity, or no trade in {RULES.dyingDays} days. Still sellable, a little. Never buried by default.
                 </Rule>
-                <Rule term="Spam" stamp="text-stamp">
-                  Dead, and either a copycat (its name hides invisible characters to pass for a famous coin) or a coin CoinGecko has no record of the wallet buying.
+                <Rule term="Copycat" stamp="text-stamp">
+                  Dead, and looks like another coin: it uses the symbol of one of Solana&apos;s 100 largest coins on CoinGecko without being that coin, or its name hides invisible characters.
+                </Rule>
+                <Rule term="No buy on record" stamp="text-stamp">
+                  Dead, and CoinGecko has no record of this wallet buying it: it came by transfer, by airdrop, or through a buy CoinGecko doesn&apos;t record.
                 </Rule>
                 <Rule term="Alive" stamp="text-alive">
                   Trading, with enough liquidity to sell. Coroner leaves it alone.

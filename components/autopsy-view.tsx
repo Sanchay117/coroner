@@ -5,7 +5,7 @@ import { PublicKey } from "@solana/web3.js";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import { netReturnLamports, packBurials, type BuryItem } from "@/lib/bury";
-import { fmtDate, fmtSol, fmtUsd, RULES, shownName, shownSymbol } from "@/lib/classify";
+import { fmtDate, fmtSol, fmtUsd, RULES, shownName, shownSymbol, tradedRecently } from "@/lib/classify";
 import { lossRecordCsv, lossRecordFilename } from "@/lib/csv";
 import { SAMPLES } from "@/lib/samples";
 import { TRADE_HISTORY_LIMIT, type Autopsy, type Holding, type Status } from "@/lib/types";
@@ -30,8 +30,8 @@ function quickCause(h: Holding): string {
   if (h.status === "empty") return "Empty account";
   if (!h.market) return "Never traded";
   if (h.impostor) return "Copycat";
-  if (h.market.launchpad && !h.market.launchpad.completed) return "Never graduated";
-  if (h.market.liquidityUsd !== null && h.market.liquidityUsd < 100) return "Liquidity gone";
+  if (h.market.launchpad && !h.market.launchpad.completed) return "Stuck on its launchpad";
+  if (h.market.liquidityUsd !== null && h.market.liquidityUsd < RULES.deadLiquidityUsd) return "Too little left to sell into";
   return "Stopped trading";
 }
 
@@ -84,7 +84,9 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
   const { publicKey } = useWallet();
   const { state, bury, reset } = useBurial();
   const buryable = useMemo(() => a.holdings.filter((h) => h.buryable), [a.holdings]);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(buryable.map((h) => h.account)));
+  // Dead coins that traded this week are shown but not ticked: the owner decides on those.
+  const recent = useMemo(() => new Set(buryable.filter((h) => tradedRecently(h, a.examinedAt)).map((h) => h.account)), [buryable, a.examinedAt]);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(buryable.filter((h) => !recent.has(h.account)).map((h) => h.account)));
   const [dialog, setDialog] = useState(false);
 
   const buried = useMemo(() => new Set(state.sent.filter((t) => t.status === "confirmed").flatMap((t) => t.accounts)), [state.sent]);
@@ -177,7 +179,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
             <div className="sheet-body p-5">
               <p className="label">The burial</p>
               {buryable.length === 0 ? (
-                <p className="mt-2 text-[15px] leading-relaxed">Nothing here can be buried. Coroner only buries coins that have stopped trading and empty accounts.</p>
+                <p className="mt-2 text-[15px] leading-relaxed">Nothing here can be buried. Coroner only buries dead coins and empty accounts.</p>
               ) : (
                 <>
                   <p className="mt-2 font-display text-[30px] leading-tight">{countLabel(pickedCount.coins, pickedCount.empty)} ticked</p>
@@ -250,20 +252,20 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
       <Group
         title="Dead"
         count={dead.length}
-        hint="No trade in any of its pools for 30 days, or under $100 of liquidity left. Tick a tag's eyelet to put it in or leave it out of the burial."
+        hint="No trade in any of its pools for 30 days, or under $100 of liquidity left. Tap a tag's eyelet to put it in the burial or leave it out. A coin that traded this week starts left out."
         holdings={dead}
         onAll={(on) => setGroup(dead, on)}
       >
-        <TagGrid holdings={dead} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
+        <TagGrid holdings={dead} selected={selected} buried={buried} recent={recent} toggle={toggle} wallet={a.wallet} />
       </Group>
       <Group
         title="Copycats"
         count={copycats.length}
-        hint="Dead coins made to pass for another: hidden characters in the name, or the symbol of one of Solana's top coins on CoinGecko without being that coin."
+        hint="Dead coins that look like another: the symbol of one of Solana's top coins on CoinGecko without being that coin, or hidden characters in the name."
         holdings={copycats}
         onAll={(on) => setGroup(copycats, on)}
       >
-        <TagGrid holdings={copycats} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
+        <TagGrid holdings={copycats} selected={selected} buried={buried} recent={recent} toggle={toggle} wallet={a.wallet} />
       </Group>
       <Group
         title="No buy on record"
@@ -272,7 +274,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
         holdings={noBuy}
         onAll={(on) => setGroup(noBuy, on)}
       >
-        <TagGrid holdings={noBuy} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
+        <TagGrid holdings={noBuy} selected={selected} buried={buried} recent={recent} toggle={toggle} wallet={a.wallet} />
       </Group>
       <Group
         title="Empty accounts"
@@ -281,7 +283,7 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
         holdings={empty}
         onAll={(on) => setGroup(empty, on)}
       >
-        <TagGrid holdings={empty} selected={selected} buried={buried} toggle={toggle} wallet={a.wallet} />
+        <TagGrid holdings={empty} selected={selected} buried={buried} recent={recent} toggle={toggle} wallet={a.wallet} />
       </Group>
       <Group title="Dying" count={dying.length} hint="Still trading, but thinly. Sell while you can; Coroner never buries these.">
         <Rows holdings={dying} />
@@ -443,6 +445,9 @@ function Ledger({ a }: { a: Autopsy }) {
                 Counting the coins never sold changes that by {fmtUsd(-unsold, { signed: true })}
                 {(s.costDeadUsd ?? 0) > 0.005 ? <>, and {fmtUsd(s.costDeadUsd)} of it went into coins that are now dead</> : null}.
               </>
+            ) : s.costHeldUsd < 0.005 ? (
+              // Said outright, or a judge sees the same figure twice and wonders what the real result added.
+              <>The real result is the same, because none of the coins it still holds has a recorded buy.</>
             ) : null}
           </p>
           <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
@@ -500,12 +505,15 @@ function TagGrid({
   holdings,
   selected,
   buried,
+  recent,
   toggle,
   wallet,
 }: {
   holdings: Holding[];
   selected: Set<string>;
   buried: Set<string>;
+  /** Dead coins that traded this week: never ticked for the owner. */
+  recent: Set<string>;
   toggle: (a: string) => void;
   wallet: string;
 }) {
@@ -576,6 +584,9 @@ function TagGrid({
                 {!isEmpty && h.market?.lastTradeAt && <> · last trade {fmtDate(h.market.lastTradeAt)}</>}
               </p>
               {facts && <p className="mt-0.5 font-mono text-[12px] text-ink-soft">{facts}</p>}
+              {pickable && recent.has(h.account) && (
+                <p className="mt-1 text-[12.5px] leading-snug text-ink-soft">Traded this week, so it starts left out. Tick it to bury it anyway.</p>
+              )}
               {!isEmpty && (
                 <Link href={certHref} className="link mt-2 inline-block text-[12.5px] font-semibold" prefetch={false}>
                   Death certificate

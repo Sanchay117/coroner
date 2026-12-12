@@ -18,7 +18,7 @@ export function ExaminationSkeleton() {
           </li>
         ))}
       </ol>
-      <p className="mt-4 font-mono text-[13px] text-ink-faint">A wallet with hundreds of coins takes up to a minute the first time.</p>
+      <p className="mt-4 font-mono text-[13px] text-ink-faint">Usually a few seconds. A wallet with hundreds of coins can take up to a minute the first time.</p>
       <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
           <li key={i} className="tag tag-dim">

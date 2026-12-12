@@ -11,6 +11,7 @@ import {
   shownName,
   shownSymbol,
   summarize,
+  tradedRecently,
 } from "../lib/classify";
 import type { TokenAccount, TokenMarket, TokenTrades } from "../lib/types";
 
@@ -50,6 +51,21 @@ function market(over: Partial<TokenMarket> = {}): TokenMarket {
 }
 
 const bought: TokenTrades = { mint: "Mint111111111111111111111111111111111111111", avgBuyUsd: 2, boughtAmount: 10, soldAmount: 9, buyUsd: 20, sellUsd: 30, realizedUsd: 12, reportedRealizedUsd: 12, unrealizedUsd: null, buyCount: 2, sellCount: 1 };
+
+describe("tradedRecently", () => {
+  const at = new Date(NOW).toISOString();
+  // Real case, 13 Dec 2026: SPOTIFY WRAPPED, dead with $59 of liquidity, traded 5 hours before the examination.
+  it("holds back a dead coin that traded within the week", () => {
+    expect(tradedRecently({ status: "spam", market: market({ liquidityUsd: 59, lastTradeAt: daysAgo(0.2) }) }, at)).toBe(true);
+    expect(tradedRecently({ status: "dead", market: market({ liquidityUsd: 1, lastTradeAt: daysAgo(6.9) }) }, at)).toBe(true);
+  });
+  it("ticks a coin quiet for a week or more, an empty account, or a coin with no trade on record", () => {
+    expect(tradedRecently({ status: "dead", market: market({ liquidityUsd: 1, lastTradeAt: daysAgo(7.1) }) }, at)).toBe(false);
+    expect(tradedRecently({ status: "empty", market: market({ lastTradeAt: daysAgo(0.1) }) }, at)).toBe(false);
+    expect(tradedRecently({ status: "dead", market: market({ lastTradeAt: null }) }, at)).toBe(false);
+    expect(tradedRecently({ status: "dead", market: null }, at)).toBe(false);
+  });
+});
 
 describe("classify", () => {
   it("calls a token alive when it trades and has liquidity", () => {

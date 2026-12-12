@@ -7,7 +7,7 @@ import "./env";
 import { PublicKey } from "@solana/web3.js";
 import { autopsy } from "../lib/autopsy";
 import { netReturnLamports, packBurials, type BuryItem } from "../lib/bury";
-import { cleanName, fmtSol } from "../lib/classify";
+import { cleanName, fmtSol, tradedRecently } from "../lib/classify";
 import { rpc } from "../lib/solana";
 
 interface Sim {
@@ -21,8 +21,9 @@ async function main() {
 
   const t0 = Date.now();
   const a = await autopsy(wallet);
+  // The same accounts the site ticks by default: every buryable one but coins that traded this week.
   const items: BuryItem[] = a.holdings
-    .filter((h) => h.buryable)
+    .filter((h) => h.buryable && !tradedRecently(h, a.examinedAt))
     .slice(0, max)
     .map((h) => ({
       account: h.account,

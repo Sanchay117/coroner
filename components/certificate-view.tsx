@@ -171,7 +171,10 @@ export function CertificateView({ cert, holder, compact = false }: { cert: Certi
                     <>
                       {fmtPrice(c.peak.priceUsd)} on {fmtDate(c.peak.at)}
                       <Ref e={c.peak.evidence} idx={idx} base={base} />
-                      {c.downFromPeakPct !== null && <span className="text-ink-soft"> · down {fmtPct(c.downFromPeakPct)}</span>}
+                      {/* For a dead coin the "price now" is its last trade, so say so: "down 1%" beside "can sell for $0" reads as a contradiction. */}
+                      {c.downFromPeakPct !== null && (
+                        <span className="text-ink-soft"> · {c.deceased ? `last traded ${fmtPct(c.downFromPeakPct)} lower` : `now down ${fmtPct(c.downFromPeakPct)}`}</span>
+                      )}
                     </>
                   ) : (
                     "No price history"

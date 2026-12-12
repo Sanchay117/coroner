@@ -354,9 +354,9 @@ function collectFindings(x: Inputs, candles: Candle[], busiest: Candle | null, b
     const progress = graduationText(lp.graduationPct);
     out.push({
       code: "never_graduated",
-      title: "Never graduated",
-      detail: `Stayed on the ${where} bonding curve and never raised enough to move to a real pool.${progress ? ` CoinGecko puts it at ${progress} of the way.` : ""}`,
-      line: `Never left the ${where} bonding curve${progress ? ` (${progress} of the way to graduating)` : ""}`,
+      title: "Never left its launchpad",
+      detail: `It never raised enough on ${where} to move to an open trading pool, where most buyers are.${progress ? ` CoinGecko puts it at ${progress} of the way.` : ""}`,
+      line: `Never left ${where}${progress ? ` (${progress} of the way to an open pool)` : ""}`,
       onset: bornAt,
       evidence: [{ text: `Launchpad status: not completed${progress ? `, ${progress} to graduation` : ""}`, receipt: x.marketReceipt }],
     });

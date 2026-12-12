@@ -18,6 +18,15 @@ export const RULES = {
 
 const DAY = 86_400_000;
 
+/**
+ * A dead coin that traded within RULES.dyingDays of the examination. It can still be buried, but it is
+ * never ticked for the owner: burning is permanent, and a coin that traded this week reads as alive.
+ */
+export function tradedRecently(h: Pick<Holding, "status" | "market">, examinedAt: string): boolean {
+  const at = h.status === "empty" ? null : (h.market?.lastTradeAt ?? null);
+  return at !== null && Date.parse(examinedAt) - Date.parse(at) < RULES.dyingDays * DAY;
+}
+
 export function fmtUsd(n: number | null | undefined, opts: { signed?: boolean } = {}): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return "unknown";
   const sign = n < 0 ? "-" : opts.signed && n > 0 ? "+" : "";
