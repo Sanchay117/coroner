@@ -29,6 +29,16 @@ interface Row {
   deadBought?: number;
   /** Dead coins it never bought (airdrops) or copycats. */
   spam?: number;
+  /** Of the spam: copycats (a top Solana coin's symbol without being it, or hidden characters). */
+  copycats?: number;
+  /** Of the spam: dead coins CoinGecko has no record of this wallet buying. */
+  noBuy?: number;
+  /** Coins whose top pool had stopped trading, checked pool by pool. */
+  poolChecked?: number;
+  /** Of those, coins another pool had traded within 30 days: not dead after all. */
+  poolRevived?: number;
+  /** Of those, coins whose pools couldn't be read: never offered for burial. */
+  poolUnconfirmed?: number;
   dying?: number;
   alive?: number;
   frozen?: number;
@@ -97,6 +107,11 @@ async function examine(wallet: string): Promise<Row> {
       deadHeld: c.dead + c.spam,
       deadBought: a.holdings.filter((h) => h.status === "dead" && (h.trades?.buyCount ?? 0) > 0).length,
       spam: c.spam,
+      copycats: a.holdings.filter((h) => h.status === "spam" && h.impostor).length,
+      noBuy: a.holdings.filter((h) => h.status === "spam" && !h.impostor).length,
+      poolChecked: a.poolChecks?.checked ?? 0,
+      poolRevived: a.poolChecks?.revived ?? 0,
+      poolUnconfirmed: a.poolChecks?.unconfirmed ?? 0,
       dying: c.dying,
       alive: c.alive,
       frozen: c.frozen,
@@ -119,7 +134,7 @@ async function examine(wallet: string): Promise<Row> {
     const money =
       row.realResultUsd == null ? "" : `  realized ${row.realizedUsd}  real ${row.realResultUsd}  (CoinGecko per coin ${row.realizedReportedUsd}, total ${row.realizedAllUsd})`;
     console.log(
-      `${wallet}  held ${row.held}  dead ${row.deadHeld} (${pct(row.deadHeld!, row.held!)}%, ${row.deadBought} bought)  history ${row.history}/${row.coinsTraded}${money}  ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+      `${wallet}  held ${row.held}  dead ${row.deadHeld} (${pct(row.deadHeld!, row.held!)}%, ${row.deadBought} bought, ${row.copycats} copycats)  pools ${row.poolChecked}/${row.poolRevived} revived/${row.poolUnconfirmed} unconfirmed  history ${row.history}/${row.coinsTraded}${money}  ${((Date.now() - t0) / 1000).toFixed(0)} s`,
     );
     return row;
   } catch (e) {
@@ -143,6 +158,12 @@ function totalsOf(rows: Row[]) {
     walletsMostlyDead: ok.filter((r) => r.held! > 0 && r.deadHeld! / r.held! > 0.5).length,
     deadBought: sum(ok, "deadBought"),
     spam: sum(ok, "spam"),
+    copycats: sum(ok, "copycats"),
+    noBuyOnRecord: sum(ok, "noBuy"),
+    walletsWithCopycats: ok.filter((r) => (r.copycats ?? 0) > 0).length,
+    poolChecked: sum(ok, "poolChecked"),
+    poolRevived: sum(ok, "poolRevived"),
+    poolUnconfirmed: sum(ok, "poolUnconfirmed"),
     emptyAccounts: sum(ok, "empty"),
     uncheckedCoins: sum(ok, "unchecked"),
     buryableAccounts: sum(ok, "buryable"),
@@ -160,7 +181,7 @@ function totalsOf(rows: Row[]) {
 }
 
 const METHOD =
-  "Each wallet examined with the same code as the site (lib/autopsy.ts). Held = token accounts with a balance, collectibles left out. Dead = no trade in 30 days or under $100 of liquidity (spam counted as dead). Coins CoinGecko didn't answer for are left out, never counted as dead. Money lines only for wallets whose whole CoinGecko trade history was read (up to 3,000 coins), with SOL, stablecoins and staked SOL left out. realizedAllUsd = CoinGecko's wallet total; realizedReportedUsd = CoinGecko's per-coin realized figures summed; realizedUsd = Coroner's figure, profit on only as many tokens as the wallet is recorded buying, at CoinGecko's average buy and sell prices; unrecordedSoldUsd = what tokens sold beyond those bought brought in (cost unknown, so left out of realizedUsd and shown separately); real = realizedUsd + what the bought tokens still held could sell for (dead at zero, others capped at half their liquidity) - what was paid for them.";
+  "Each wallet examined with the same code as the site (lib/autopsy.ts). Held = token accounts with a balance, collectibles left out. Dead = no trade in any of its pools for 30 days, or under $100 of liquidity (spam counted as dead). A coin whose top pool had stopped trading but kept $100 or more of liquidity is checked pool by pool (poolChecked); if another pool traded within 30 days it isn't dead (poolRevived); if its pools couldn't be read it stays dead but is never offered for burial (poolUnconfirmed). Spam = dead, and either a copycat (a top-100 Solana coin's symbol on CoinGecko without being that coin, or a name hiding invisible characters) or a coin CoinGecko has no record of the wallet buying. Coins CoinGecko didn't answer for are left out, never counted as dead. Money lines only for wallets whose whole CoinGecko trade history was read (up to 3,000 coins), with SOL, stablecoins and staked SOL left out. realizedAllUsd = CoinGecko's wallet total; realizedReportedUsd = CoinGecko's per-coin realized figures summed; realizedUsd = Coroner's figure, profit on only as many tokens as the wallet is recorded buying, at CoinGecko's average buy and sell prices; unrecordedSoldUsd = what tokens sold beyond those bought brought in (cost unknown, so left out of realizedUsd and shown separately); real = realizedUsd + what the bought tokens still held could sell for (dead at zero, others capped at half their liquidity) - what was paid for them.";
 
 function save(out: string, result: { totals: ReturnType<typeof totalsOf> } & Record<string, unknown>) {
   writeFileSync(out, JSON.stringify(result, null, 2) + "\n");
