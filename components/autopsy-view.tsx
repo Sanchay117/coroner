@@ -8,6 +8,7 @@ import { netReturnLamports, packBurials, type BuryItem } from "@/lib/bury";
 import { fmtDate, fmtSol, fmtUsd, shownName, shownSymbol } from "@/lib/classify";
 import { lossRecordCsv, lossRecordFilename } from "@/lib/csv";
 import { TRADE_HISTORY_LIMIT, type Autopsy, type Holding, type Status } from "@/lib/types";
+import { BurialTestBox } from "./burial-test";
 import { ConnectButton, short } from "./connect-button";
 import { DataByCoinGecko } from "./site-chrome";
 import { useBurial, type BurialState } from "./use-burial";
@@ -158,17 +159,22 @@ export function AutopsyView({ autopsy, solPriceUsd }: { autopsy: Autopsy; solPri
                       <button type="button" className="btn btn-stamp w-full" disabled={picked.length === 0 || state.stage !== "idle"} onClick={() => setDialog(true)}>
                         Bury {picked.length} {picked.length === 1 ? "coin" : "coins"}
                       </button>
-                    ) : owner ? (
-                      <p className="rounded-[3px] bg-paper px-3 py-2.5 text-[14px] leading-snug text-ink-soft">
-                        You&apos;re connected as {short(owner)}. Only the owner can bury these coins.{" "}
-                        <Link className="link text-ink" href={`/w/${owner}`}>
-                          Examine your own wallet
-                        </Link>
-                      </p>
                     ) : (
-                      <div className="space-y-2">
-                        <ConnectButton className="w-full" label="Connect this wallet to bury" />
-                        <p className="text-[12.5px] leading-snug text-ink-faint">Only the owner of {short(a.wallet)} can bury its coins.</p>
+                      <div className="space-y-3">
+                        {owner ? (
+                          <p className="rounded-[3px] bg-paper px-3 py-2.5 text-[14px] leading-snug text-ink-soft">
+                            You&apos;re connected as {short(owner)}. Only the owner can bury these coins.{" "}
+                            <Link className="link text-ink" href={`/w/${owner}`}>
+                              Examine your own wallet
+                            </Link>
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            <ConnectButton className="w-full" label="Connect this wallet to bury" />
+                            <p className="text-[12.5px] leading-snug text-ink-faint">Only the owner of {short(a.wallet)} can bury its coins.</p>
+                          </div>
+                        )}
+                        {picked.length > 0 && <BurialTestBox wallet={a.wallet} items={() => picked.map(toItem)} />}
                       </div>
                     )}
                   </div>

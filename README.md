@@ -14,14 +14,14 @@ CoinGecko found 73.3% of pump.fun wallets in profit in April 2026, and notes tha
 
 Coroner never holds your coins or SOL. It tests every transaction on Solana before you sign, and never offers a coin it couldn't check.
 
-**Proof:** for CoinGecko's own example wallet, the burial (87 accounts in 9 transactions) was built and simulated on mainnet: 9 of 9 succeed. Across the 92 traders, 3,680 accounts Coroner can close hold 5.95 SOL.
+**Proof you can run:** on any examination, **Test this burial on Solana** has Solana run the exact burial transactions without a signature. For CoinGecko's own example wallet on 12 Dec 2026: 9 of 9 transactions succeed, closing 87 accounts and returning 0.1772 SOL. Across the 92 traders, 3,680 accounts Coroner can close hold 5.95 SOL.
 
 ### For judges: try it in 60 seconds
 
 1. Open the live link. No sign-up, no wallet needed to look.
 2. Tap **A memecoin trader** under the wallet box: most of its coins are dead, and the real result sits next to the profit on coins it sold.
 3. Tap any dead coin's tag for its certificate, then tap a small receipt number to see the exact CoinGecko call and when it was made.
-4. To bury: connect a wallet that holds junk coins, tick them, press **Bury**, approve once.
+4. Press **Test this burial on Solana**: Solana runs the exact transactions without a signature and shows what would come back. To bury for real, connect a wallet that holds junk coins, tick them, press **Bury**, approve once.
 
 ## Why
 
@@ -58,11 +58,12 @@ Without a key (local development), Coroner falls back to CoinGecko's public onch
 
 - **Reading the wallet:** `getTokenAccountsByOwner` for both the Token and Token-2022 programs gives every account, its balance, its deposit, and whether it is frozen or controlled by someone else (those are never offered for burial).
 - **The burial transaction:** for each ticked account, SPL Token `burnChecked` then `closeAccount`, with the deposit going back to the owner. Accounts are packed into as few transactions as fit under Solana's 1,232-byte limit (about 10 per transaction), with a compute budget, a small priority fee and a memo. The wallet signs them all in one approval (`signAllTransactions`), including Phantom, Solflare and other Wallet Standard wallets, and the Mobile Wallet Adapter on Android.
-- **Safety before signing:** each account is re-read, and every transaction is run through `simulateTransaction` first. A coin Solana refuses is left out rather than blocking the rest. Confirmation is tracked with `getSignatureStatuses`.
+- **Safety before signing:** each account is re-read, and every transaction is run through `simulateTransaction` first. A coin Solana refuses is left out rather than blocking the rest, and what is left is run again. Transactions are sent about one a second (free RPC plans allow one send a second), and confirmation is tracked with `getSignatureStatuses`.
+- **The test anyone can run:** the same re-read and `simulateTransaction` check, offered on every examination to visitors who don't own the wallet (`lib/burial-check.ts`). Nothing is signed or sent; Solana reports whether each transaction would succeed.
 - **The Cemetery:** every burial carries a read-only marker address, `CoronerCemetery1111111111111111111111111111` (it owns nothing and signs nothing, like a Solana Pay reference). The Cemetery page lists burials straight from Solana with `getSignaturesForAddress`, so the record doesn't depend on Coroner's server.
 - **RPC proxy:** the browser talks to Solana through `/api/rpc`, which only allows the methods a burial needs.
 
-**Proof on mainnet (12 Dec 2026):** `scripts/simulate-burial.ts` builds the exact transactions the site would ask a wallet to sign and simulates them on mainnet without a signature. For CoinGecko's own example wallet (`J3k4...TR4p`), 87 dead or empty accounts packed into 9 transactions, and **9 of 9 would succeed**, using 28,000 to 61,000 compute units each.
+**Proof on mainnet (12 Dec 2026):** the site's **Test this burial on Solana** button, and `scripts/simulate-burial.ts` from the command line, build the exact transactions a wallet would be asked to sign and simulate them on mainnet without a signature. For CoinGecko's own example wallet (`J3k4...TR4p`), 87 dead or empty accounts packed into 9 transactions, and **9 of 9 would succeed**, using 28,000 to 61,000 compute units each. For the "A memecoin trader" sample, 13 of 13 succeed, closing 220 accounts.
 
 ## How Coroner decides
 
