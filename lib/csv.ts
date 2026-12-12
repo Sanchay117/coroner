@@ -13,7 +13,7 @@ const HEADERS = [
   "Average buy price (USD)",
   "Paid for amount held (USD)",
   "Could sell for today (USD)",
-  "Realized profit or loss (USD)",
+  "Realized on tokens bought (USD)",
   "Last trade (UTC)",
   "Liquidity (USD)",
   "Token account",
@@ -52,12 +52,13 @@ export function lossRecordCsv(a: Autopsy): string {
     [],
     ["Wallet", a.wallet],
     ["Examined (UTC)", a.examinedAt],
-    ["Realized profit or loss (USD)", s.realizedUsd],
+    ["Realized on tokens bought (USD)", s.realizedUsd],
     ["Paid for coins still held (USD)", s.costHeldUsd],
     ["Of which now dead or spam (USD)", s.costDeadUsd],
-    ["Could sell for today (USD)", s.valueHeldUsd],
+    ["Bought coins still held could sell for (USD)", s.valueBoughtUsd],
     ["Real result (USD)", s.realResultUsd],
-    ["Note", "Totals leave out SOL, stablecoins and staked SOL. Data by CoinGecko API. Not tax advice."],
+    ["Everything held could sell for (USD)", s.valueHeldUsd],
+    ["Note", "The real result counts only tokens the wallet is recorded buying and leaves out SOL, stablecoins and staked SOL. Data by CoinGecko API. Not tax advice."],
   ];
   return [HEADERS, ...rows, ...footer].map((r) => r.map(cell).join(",")).join("\n") + "\n";
 }

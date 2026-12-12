@@ -37,7 +37,7 @@ function market(over: Partial<TokenMarket> = {}): TokenMarket {
   };
 }
 
-const bought: TokenTrades = { mint: "Mint111111111111111111111111111111111111111", avgBuyUsd: 2, boughtAmount: 10, soldAmount: 9, buyUsd: 20, sellUsd: 30, realizedUsd: 12, unrealizedUsd: null, buyCount: 2, sellCount: 1 };
+const bought: TokenTrades = { mint: "Mint111111111111111111111111111111111111111", avgBuyUsd: 2, boughtAmount: 10, soldAmount: 9, buyUsd: 20, sellUsd: 30, realizedUsd: 12, reportedRealizedUsd: 12, unrealizedUsd: null, buyCount: 2, sellCount: 1 };
 
 describe("classify", () => {
   it("calls a token alive when it trades and has liquidity", () => {
@@ -113,6 +113,23 @@ describe("value and loss", () => {
     expect(s.costDeadUsd).toBe(500);
     expect(s.realResultUsd).toBeCloseTo(212 + 2 - 502);
     expect(s.buryableAccounts).toBe(1);
+  });
+
+  it("values only the tokens the wallet bought, so an airdrop on top adds nothing", () => {
+    // Bought 10 at $2 and sold none; 90 more arrived by airdrop. All 100 could sell for $3 each.
+    const t: TokenTrades = { ...bought, mint: "A", avgBuyUsd: 2, boughtAmount: 10, soldAmount: 0, realizedUsd: 0 };
+    const h = buildHolding(acct({ mint: "A", uiAmount: 100 }), market({ mint: "A", priceUsd: 3 }), t, true, null, NOW);
+    expect(h.sellableUsd).toBe(300);
+    expect(h.boughtSellableUsd).toBe(30);
+    expect(h.costHeldUsd).toBe(20);
+    const s = summarize([h], 0, true);
+    expect(s.valueHeldUsd).toBe(300);
+    expect(s.valueBoughtUsd).toBe(30);
+    expect(s.realResultUsd).toBe(10);
+    // A coin with no buy on record counts for nothing in the real result.
+    const gift = buildHolding(acct({ mint: "G", uiAmount: 5 }), market({ mint: "G", priceUsd: 4 }), null, true, null, NOW);
+    expect(gift.boughtSellableUsd).toBe(0);
+    expect(summarize([gift], 0, true).realResultUsd).toBe(0);
   });
 
   it("leaves SOL and dollars out of what the coins held cost and could sell for", () => {

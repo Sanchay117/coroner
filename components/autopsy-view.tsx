@@ -261,7 +261,7 @@ function noCostReason(a: Autopsy): string {
 
 function Ledger({ a }: { a: Autopsy }) {
   const s = a.summary;
-  if (s.realizedUsd === null || s.costHeldUsd === null || s.realResultUsd === null) {
+  if (s.realizedUsd === null || s.costHeldUsd === null || s.valueBoughtUsd === null || s.realResultUsd === null) {
     return (
       <section className="sheet self-start">
         <div className="sheet-frame">
@@ -278,6 +278,7 @@ function Ledger({ a }: { a: Autopsy }) {
     );
   }
   const unsold = s.realizedUsd - s.realResultUsd;
+  const unbought = s.valueHeldUsd - s.valueBoughtUsd;
   return (
     <section className="sheet self-start">
       <div className="sheet-frame">
@@ -291,7 +292,7 @@ function Ledger({ a }: { a: Autopsy }) {
               </tr>
               <tr className="row">
                 <td className="py-2 pr-3 text-ink-soft">What the coins still held could sell for</td>
-                <td className="py-2 text-right">+{fmtUsd(s.valueHeldUsd)}</td>
+                <td className="py-2 text-right">+{fmtUsd(s.valueBoughtUsd)}</td>
               </tr>
               <tr className="row">
                 <td className="py-2 pr-3 text-ink-soft">What was paid for the coins still held</td>
@@ -313,7 +314,8 @@ function Ledger({ a }: { a: Autopsy }) {
             ) : null}
           </p>
           <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
-            From CoinGecko&apos;s record of every coin this wallet traded. SOL, stablecoins and staked SOL are left out: money moved in from an exchange has no buy price on record, so spending it would count as profit.
+            Added up from CoinGecko&apos;s record of every coin this wallet traded. Only tokens the wallet is recorded buying count: anything that came in another way (an airdrop, a transfer, SOL from an exchange) has no known cost
+            {unbought > 0.005 ? <>, so the {fmtUsd(unbought)} such coins could sell for is left out too</> : null}. SOL, stablecoins and staked SOL are left out.
           </p>
         </div>
       </div>

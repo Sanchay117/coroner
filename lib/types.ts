@@ -51,7 +51,10 @@ export interface TokenTrades {
   soldAmount: number;
   buyUsd: number;
   sellUsd: number;
+  /** Profit on the tokens the wallet is recorded buying and then sold (Coroner's sum, from CoinGecko's totals). */
   realizedUsd: number | null;
+  /** CoinGecko's own realized figure, which counts tokens sold beyond those bought at zero cost. */
+  reportedRealizedUsd: number | null;
   unrealizedUsd: number | null;
   buyCount: number;
   sellCount: number;
@@ -75,6 +78,11 @@ export interface Holding extends TokenAccount {
   valueUsd: number | null;
   /** The most a sale could bring back: the paper value, capped at half the pool liquidity. 0 when dead. */
   sellableUsd: number;
+  /**
+   * The part of sellableUsd that comes from tokens the wallet is recorded buying. Tokens that arrived
+   * another way (an airdrop, a transfer) have no known cost, so the real result leaves them out.
+   */
+  boughtSellableUsd: number;
   /** True if the name or symbol hides invisible characters, a trick copycat tokens use. */
   impostor: boolean;
   /** What the wallet paid for the tokens it still holds (average cost), if known. */
@@ -88,15 +96,20 @@ export interface Holding extends TokenAccount {
 export interface Summary {
   tokens: number;
   counts: Record<Status, number>;
-  /** All-time realized profit or loss on Solana, from CoinGecko's per-coin figures, SOL and dollars left out. */
+  /**
+   * All-time realized profit or loss on Solana, on tokens the wallet is recorded buying, added up from
+   * CoinGecko's per-coin records (SOL and dollars left out).
+   */
   realizedUsd: number | null;
   /** What the wallet paid for coins it still holds (SOL and dollars left out). */
   costHeldUsd: number | null;
   /** Of that, what it paid for coins that are now dead, spam or frozen. */
   costDeadUsd: number | null;
-  /** The most the coins it still holds could sell for today, dead ones at zero (SOL and dollars left out). */
+  /** The most every coin it still holds could sell for today, dead ones at zero (SOL and dollars left out). */
   valueHeldUsd: number;
-  /** Realized PnL plus held value minus held cost. */
+  /** The same, for only the tokens it is recorded buying. Null unless the whole history was read. */
+  valueBoughtUsd: number | null;
+  /** Realized PnL plus what the bought coins still held could sell for, minus what they cost. */
   realResultUsd: number | null;
   /** Lamports locked in accounts Coroner can close. */
   reclaimableLamports: number;

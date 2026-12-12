@@ -1,24 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The trade history decides what coins cost and which ones were never bought, so how much of it
-// Coroner reads matters. CoinGecko is replaced with pages built here.
+// Coroner reads, and how it adds it up, matters. CoinGecko is replaced with pages built here.
 
 const SOL = "So11111111111111111111111111111111111111112";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
-const stat = (address: string, realized: number, buys = 1) => ({
-  network: "solana",
-  address,
-  realized_pnl_usd: String(realized),
-  unrealized_pnl_usd: null,
-  average_buy_price_usd: "1",
-  total_buy_count: buys,
-  total_sell_count: 1,
-  total_buy_token_amount: "10",
-  total_sell_token_amount: "5",
-  total_buy_usd: "10",
-  total_sell_usd: "20",
-});
+interface Trade {
+  bought: number;
+  sold: number;
+  buyUsd: number;
+  sellUsd: number;
+  reported?: number;
+}
+
+/** A PnL record. By default the coin was bought for $10 (10 tokens) and half sold for $20: $15 of profit. */
+const stat = (address: string, t: Partial<Trade> = {}) => {
+  const { bought, sold, buyUsd, sellUsd, reported } = { bought: 10, sold: 5, buyUsd: 10, sellUsd: 20, reported: 15, ...t };
+  return {
+    network: "solana",
+    address,
+    realized_pnl_usd: String(reported),
+    unrealized_pnl_usd: null,
+    average_buy_price_usd: String(bought ? buyUsd / bought : 0),
+    total_buy_count: bought ? 1 : 0,
+    total_sell_count: sold ? 1 : 0,
+    total_buy_token_amount: String(bought),
+    total_sell_token_amount: String(sold),
+    total_buy_usd: String(buyUsd),
+    total_sell_usd: String(sellUsd),
+  };
+};
 
 const state = {
   total: 0,
@@ -43,7 +55,20 @@ vi.mock("../lib/cg", async (importOriginal) => {
   };
 });
 
-const { getWalletPnl } = await import("../lib/market");
+const { boughtRealized, getWalletPnl } = await import("../lib/market");
+
+describe("boughtRealized", () => {
+  it("matches CoinGecko when the wallet sold no more than it bought", () => {
+    expect(boughtRealized(10, 5, 10, 20)).toBe(15); // bought at $1, sold 5 at $4
+  });
+  it("leaves out tokens sold beyond those bought, which have no known cost", () => {
+    // Bought 100 SOL at $58.37, sold 105 at $58.37: CoinGecko would call the extra 5 pure profit.
+    expect(boughtRealized(100, 105, 5_837, 6_128.85)).toBeCloseTo(0, 6);
+  });
+  it("counts nothing for a coin that was never bought, like an airdrop sold", () => {
+    expect(boughtRealized(0, 1_000, 0, 47_000_000)).toBe(0);
+  });
+});
 
 describe("getWalletPnl", () => {
   beforeEach(() => {
@@ -55,20 +80,22 @@ describe("getWalletPnl", () => {
 
   it("reads a short history in full and leaves SOL and dollars out of realized profit", async () => {
     state.total = 450;
-    state.pages.set(1, [stat(SOL, 9_000), stat("MemeA", 300), ...Array.from({ length: 298 }, (_, i) => stat(`Filler${i}`, 0))]);
-    state.pages.set(2, [stat(USDC, 2_000), stat("MemeB", -120), ...Array.from({ length: 148 }, (_, i) => stat(`Late${i}`, 0))]);
+    const quiet = { sold: 0, sellUsd: 0, reported: 0 };
+    state.pages.set(1, [stat(SOL, { reported: 9_000 }), stat("MemeA"), ...Array.from({ length: 298 }, (_, i) => stat(`Filler${i}`, quiet))]);
+    state.pages.set(2, [stat(USDC, { reported: 2_000 }), stat("MemeB", { sold: 10, sellUsd: 4, reported: -6 }), ...Array.from({ length: 148 }, (_, i) => stat(`Late${i}`, quiet))]);
     const pnl = await getWalletPnl("Wallet");
     expect(state.asked.sort()).toEqual([1, 2]);
     expect(pnl?.complete).toBe(true);
     expect(pnl?.trades.has("MemeB")).toBe(true);
-    expect(pnl?.realizedUsd).toBe(180); // 300 - 120: the 9,000 on SOL and 2,000 on USDC are left out
+    expect(pnl?.realizedUsd).toBe(9); // MemeA +15, MemeB -6; SOL and USDC left out
     expect(pnl?.realizedAllUsd).toBe(999_999); // CoinGecko's own total is kept for reference
+    expect(pnl?.trades.get("MemeA")?.reportedRealizedUsd).toBe(15);
     expect(pnl?.receipts).toHaveLength(2);
   });
 
   it("stops at the first page of a bot-sized history and adds nothing up", async () => {
     state.total = 58_955;
-    state.pages.set(1, [stat("Top", 11_000_000)]);
+    state.pages.set(1, [stat("Top", { reported: 11_000_000 })]);
     const pnl = await getWalletPnl("Bot");
     expect(state.asked).toEqual([1]);
     expect(pnl?.complete).toBe(false);
@@ -78,7 +105,7 @@ describe("getWalletPnl", () => {
 
   it("refuses to call a history complete when a page is missing", async () => {
     state.total = 700;
-    state.pages.set(1, [stat("A", 1)]);
+    state.pages.set(1, [stat("A")]);
     state.missing.add(3);
     await expect(getWalletPnl("Wallet")).rejects.toThrow(/left out a page/);
   });

@@ -2,7 +2,7 @@
 
 **Find out what killed your Solana coins, then bury them and get your SOL back.**
 
-Try it, no sign-up: live link coming · Video: coming · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
+Try it, no sign-up: [coroner-six.vercel.app](https://coroner-six.vercel.app) · Video: coming · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
 
 On 12 December 2026 we examined 12 Solana traders who had bought one of that day's trending coins. Between them they still held 877 coins, and 613 of those (70%) were dead: no trade in 30 days, or under $100 of liquidity left ([data and method](data/)). Their wallets show these coins as "$0.00" and say nothing else.
 
@@ -75,10 +75,11 @@ Without a key (local development), Coroner falls back to CoinGecko's public onch
 
 "Could sell for" caps a coin's value at half its pool liquidity, and dead coins count as zero. A coin whose market lookup fails is left out of the examination and never offered for burial: unchecked is not the same as dead.
 
-**The real result** is realized profit on coins already sold, plus what the coins still held could sell for, minus what was paid for them. Two rules keep it fair:
+**The real result** is realized profit on coins already sold, plus what the coins still held could sell for, minus what was paid for them. Three rules keep it fair:
 
 - **Only from a whole trade history.** CoinGecko lists a wallet's coins most profitable first, so part of a history would leave out the losers. Coroner reads histories of up to 3,000 coins in full. Past that (wallets that trade that much are usually bots), it shows what died and why, but adds nothing up, and never calls a coin "never bought" just because its record wasn't reached.
-- **SOL, stablecoins and staked SOL are left out.** Money moved in from an exchange has no buy price on record, so spending it would count as profit. One wallet's total including them was +$17,307, while its coin trades lost $18,401 (measured 12 Dec 2026). The list is in `lib/base-mints.ts`.
+- **Only tokens the wallet bought.** CoinGecko's realized figure counts a token sold without a recorded buy (an airdrop, a transfer in, SOL from an exchange) at zero cost, so its whole sale price shows as profit. Coroner counts profit only on as many tokens as the wallet is recorded buying, at CoinGecko's average buy and sell prices (`boughtRealized` in `lib/market.ts`), and values coins still held the same way, so selling at today's price never changes the result. One trader we measured on 12 Dec 2026 paid an average $139.71 for SOL and sold at $136.93, a loss on every coin, yet the record showed +$33,791 on SOL: it sold 300 SOL more than it bought, and those counted as free. Counting only the SOL it bought, that is a $7,238 loss.
+- **SOL, stablecoins and staked SOL are left out.** They are the money a wallet trades with, not the coins it bets on. The list is in `lib/base-mints.ts`.
 
 ## Run it yourself
 
@@ -110,7 +111,7 @@ Coming with the live deploy.
 ## Limits
 
 - Not financial or tax advice. The loss record (CSV) is a starting point for an accountant, not a tax filing.
-- What a wallet paid comes from CoinGecko's wallet data. Coins that arrived by transfer or airdrop show "unknown", never a guess.
+- What a wallet paid comes from CoinGecko's wallet data. Coins that arrived by transfer or airdrop have no known cost, so the real result leaves them out rather than guess. A coin bought with another wallet and sent over counts as arrived.
 - Burning is permanent. Coroner only offers it for coins that have stopped trading, and asks before every transaction.
 - Collectibles (NFTs) and frozen accounts are left alone.
 

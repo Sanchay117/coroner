@@ -146,11 +146,16 @@ export function sellable(status: Status, valueUsd: number | null, liquidityUsd: 
   return Math.max(0, Math.min(valueUsd, liquidityUsd / 2));
 }
 
+/** How many of the tokens held came from recorded buys: never more than were bought and not sold. */
+export function boughtHeld(a: TokenAccount, t: TokenTrades | null): number {
+  if (!t) return 0;
+  return Math.min(a.uiAmount, Math.max(t.boughtAmount - t.soldAmount, 0));
+}
+
 /** What the wallet paid, at its average buy price, for the tokens it still holds. */
 export function costHeld(a: TokenAccount, t: TokenTrades | null): number | null {
   if (!t || t.avgBuyUsd === null) return null;
-  const netBought = Math.max(t.boughtAmount - t.soldAmount, 0);
-  return Math.min(a.uiAmount, netBought) * t.avgBuyUsd;
+  return boughtHeld(a, t) * t.avgBuyUsd;
 }
 
 const WORTHLESS: ReadonlySet<Status> = new Set(["dead", "spam", "frozen", "empty"]);
@@ -158,12 +163,14 @@ const WORTHLESS: ReadonlySet<Status> = new Set(["dead", "spam", "frozen", "empty
 export function buildHolding(a: TokenAccount, m: TokenMarket | null, t: TokenTrades | null, historyRead: boolean, balanceValue: number | null, now = Date.now()): Holding {
   const v = classify(a, m, t, historyRead, now);
   const marketValue = balanceValue ?? (m?.priceUsd != null ? m.priceUsd * a.uiAmount : null);
+  const sellableUsd = sellable(v.status, marketValue, m?.liquidityUsd ?? null);
   return {
     ...a,
     market: m,
     trades: t,
     valueUsd: marketValue,
-    sellableUsd: sellable(v.status, marketValue, m?.liquidityUsd ?? null),
+    sellableUsd,
+    boughtSellableUsd: a.uiAmount > 0 ? (sellableUsd * boughtHeld(a, t)) / a.uiAmount : 0,
     impostor: isImpostor(m),
     costHeldUsd: costHeld(a, t),
     status: v.status,
@@ -174,14 +181,16 @@ export function buildHolding(a: TokenAccount, m: TokenMarket | null, t: TokenTra
 
 /**
  * Adds up a wallet. The money lines (realized, paid, real result) appear only when the whole trade
- * history was read (`historyRead`); SOL, dollars and staked SOL are left out of them, since money that
- * arrives from elsewhere has no buy on record.
+ * history was read (`historyRead`), and count only tokens the wallet is recorded buying: on both sides,
+ * so selling a coin at today's price never changes the real result. SOL, dollars and staked SOL are left
+ * out: they are what a wallet trades with, not what it bets on.
  */
 export function summarize(holdings: Holding[], realizedUsd: number | null, historyRead: boolean): Summary {
   const counts = { alive: 0, dying: 0, dead: 0, spam: 0, empty: 0, frozen: 0, nft: 0 } as Record<Status, number>;
   let costHeldUsd = 0;
   let costDeadUsd = 0;
   let valueHeldUsd = 0;
+  let valueBoughtUsd = 0;
   let reclaimableLamports = 0;
   let buryableAccounts = 0;
   for (const h of holdings) {
@@ -192,6 +201,7 @@ export function summarize(holdings: Holding[], realizedUsd: number | null, histo
     }
     if (h.status === "nft" || BASE_MINTS.has(h.mint)) continue;
     valueHeldUsd += h.sellableUsd;
+    valueBoughtUsd += h.boughtSellableUsd;
     if (h.costHeldUsd !== null) {
       costHeldUsd += h.costHeldUsd;
       if (WORTHLESS.has(h.status)) costDeadUsd += h.costHeldUsd;
@@ -204,7 +214,8 @@ export function summarize(holdings: Holding[], realizedUsd: number | null, histo
     costHeldUsd: historyRead ? costHeldUsd : null,
     costDeadUsd: historyRead ? costDeadUsd : null,
     valueHeldUsd,
-    realResultUsd: historyRead && realizedUsd !== null ? realizedUsd + valueHeldUsd - costHeldUsd : null,
+    valueBoughtUsd: historyRead ? valueBoughtUsd : null,
+    realResultUsd: historyRead && realizedUsd !== null ? realizedUsd + valueBoughtUsd - costHeldUsd : null,
     reclaimableLamports,
     buryableAccounts,
   };

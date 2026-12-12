@@ -149,7 +149,10 @@ export interface WalletPnl {
    * read would leave out the losers.
    */
   complete: boolean;
-  /** Realized profit or loss on every coin except SOL, dollars and staked SOL. Null unless complete. */
+  /**
+   * Realized profit or loss on every coin except SOL, dollars and staked SOL, counting only tokens the
+   * wallet is recorded buying (see boughtRealized). Null unless complete.
+   */
   realizedUsd: number | null;
   /** CoinGecko's own total for the wallet, SOL and dollars included. */
   realizedAllUsd: number | null;
@@ -157,15 +160,32 @@ export interface WalletPnl {
   receipts: Receipt[];
 }
 
+/**
+ * Profit on as many tokens as the wallet is recorded buying, at CoinGecko's average buy and sell prices.
+ * Tokens sold beyond that came from elsewhere (an airdrop, a transfer in, SOL from an exchange) and have
+ * no known cost, so they are left out. CoinGecko's own figure counts them at zero cost, so a wallet that
+ * sells SOL for less than it paid can still show a large profit on it, from SOL it moved in from an
+ * exchange (README, "The real result", has a measured example).
+ */
+export function boughtRealized(bought: number, sold: number, buyUsd: number, sellUsd: number): number {
+  if (!(bought > 0) || !(sold > 0)) return 0;
+  return Math.min(bought, sold) * (sellUsd / sold - buyUsd / bought);
+}
+
 function toTrades(s: PnlStat): TokenTrades {
+  const boughtAmount = num(s.total_buy_token_amount) ?? 0;
+  const soldAmount = num(s.total_sell_token_amount) ?? 0;
+  const buyUsd = num(s.total_buy_usd) ?? 0;
+  const sellUsd = num(s.total_sell_usd) ?? 0;
   return {
     mint: s.address,
     avgBuyUsd: num(s.average_buy_price_usd),
-    boughtAmount: num(s.total_buy_token_amount) ?? 0,
-    soldAmount: num(s.total_sell_token_amount) ?? 0,
-    buyUsd: num(s.total_buy_usd) ?? 0,
-    sellUsd: num(s.total_sell_usd) ?? 0,
-    realizedUsd: num(s.realized_pnl_usd),
+    boughtAmount,
+    soldAmount,
+    buyUsd,
+    sellUsd,
+    realizedUsd: boughtRealized(boughtAmount, soldAmount, buyUsd, sellUsd),
+    reportedRealizedUsd: num(s.realized_pnl_usd),
     unrealizedUsd: num(s.unrealized_pnl_usd),
     buyCount: s.total_buy_count ?? 0,
     sellCount: s.total_sell_count ?? 0,
