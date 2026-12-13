@@ -2,7 +2,9 @@
 
 **Find out what killed your Solana coins, then bury them and get their SOL deposits back.**
 
-Try it, no sign-up: [coroner-six.vercel.app](https://coroner-six.vercel.app) · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
+Try it, no sign-up: [coroner-six.vercel.app](https://coroner-six.vercel.app) · Video (2:35): [youtu.be/98wLiPx65OI](https://youtu.be/98wLiPx65OI) · Code: this repo · Track: Consumer Apps, Long Tail (CoinGecko API x Superteam)
+
+[![The Coroner demo film, 2:35: a real wallet's dead coins, iCoin's death certificate, and a burial Solana tests without a signature](docs/video.jpg)](https://youtu.be/98wLiPx65OI)
 
 On 12 December 2026, a Solana trader bought one of that day's trending coins. Their wallet still held 74 coins, and 56 of them were dead: no trade in any of their pools for 30 days, or under $100 of liquidity left. Three were TRUMP copycats. The wallet shows each one as "$0.00" and says nothing else. Across 92 traders who bought a trending coin that day, 558 of the 1,649 coins they held were dead, 79 of them copycats ([data and method](data/)).
 
